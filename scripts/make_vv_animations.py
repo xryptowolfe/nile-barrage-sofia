@@ -41,7 +41,9 @@ def thacker(N=128, nf=48):
     xs = (np.arange(N) + 0.5) * dx
     X, Y = np.meshgrid(xs, xs, indexing="ij")
     h0, u0, v0, zb, T = A.thacker_planar(X, Y, 0.0)
-    s = SWESolver(zb, dx, dx, n=0.0, order=2, scheme="hll")
+    # float64 build with 1e-5 m thin-film thresholds, as in gate G5 (the production 1e-3 m thresholds strand
+    # visible films outside the exact shoreline)
+    s = SWESolver(zb, dx, dx, n=0.0, order=2, scheme="hll", precision="f64", h_dry=1e-5, eps_h=1e-5)
     s.set_state(zb + h0, h0 * u0, h0 * v0)
     m0 = s.mass()[0]
     hmax = 0.2
@@ -59,7 +61,7 @@ def thacker(N=128, nf=48):
         mass.append(float(s.mass()[0] / m0 - 1))
     j = N // 2
     return {"N": N, "L": L, "hmax": hmax, "period_s": T, "t": ts, "h_u8_b64": fr, "wet_exact_b64": ex,
-            "L1": err, "mass_rel": mass, "zb_mid": np.round(zb[:, j], 4).tolist()}
+            "L1": err, "mass_rel": mass, "precision": "f64", "film_thresholds_m": 1e-5, "zb_mid": np.round(zb[:, j], 4).tolist()}
 
 
 if __name__ == "__main__":

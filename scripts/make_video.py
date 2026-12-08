@@ -296,11 +296,33 @@ def sc_title(n):
         yield overlay(im, dr)
 
 
+def sc_inspired(n):
+    for i in range(n):
+        t = i / FPS
+        im, _ = render_map(31.2, 26.9, 5.2 + 0.4 * ease(t / (n / FPS)))
+        im = fast_grade(im, 0.72)
+
+        def dr(d):
+            a = int(255 * fade(t, 0.3, n / FPS, 0.8, 0.6))
+            text(d, (W // 2, 330), "INSPIRED BY FERMIONIQ'S SOFIA", 34, "demi", fill=WATER, anchor="mm", alpha=a)
+            b = int(255 * fade(t, 0.9, n / FPS, 0.9, 0.6))
+            text(d, (W // 2, 450), "From prompt to validated solver", 84, "bold", anchor="mm", alpha=b)
+            c = int(255 * fade(t, 1.9, n / FPS, 0.9, 0.6))
+            text(d, (W // 2, 580), "The same flow, applied to a real river: write the physics symbolically,", 32, "medium",
+                 fill=(205, 218, 224), anchor="mm", alpha=c)
+            text(d, (W // 2, 628), "generate the GPU code, prove it against exact solutions, then make a sealed prediction.", 32,
+                 "medium", fill=(205, 218, 224), anchor="mm", alpha=c)
+            e = int(255 * fade(t, 2.8, n / FPS, 0.9, 0.6))
+            text(d, (W // 2, H - 90), "An independent project, not affiliated with Fermioniq.", 22, "medium",
+                 fill=(170, 185, 192), anchor="mm", alpha=e)
+        yield overlay(im, dr)
+
+
 def sc_pipeline(n):
     steps = [("SymPy conservation law", "the shallow-water equations, written once, symbolically"),
              ("Generated NVIDIA Warp kernels", "hydrostatic reconstruction · HLL / Rusanov · MUSCL · SSP-RK2 · CUDA graphs"),
              ("9 automated verification gates", "exact solutions, manufactured solutions, adjoint gradients, throughput"),
-             ("922 km of real terrain", "Copernicus GLO-90 + ESA WorldCover, channel-fitted 2-D strip"),
+             ("km 10–932: real terrain", "Copernicus GLO-90 + ESA WorldCover, channel-fitted 2-D strip"),
              ("A sealed blind test", "predict barrage sites, hash the answer, only then read where they really are")]
     for i in range(n):
         t = i / FPS
@@ -308,7 +330,7 @@ def sc_pipeline(n):
         im = fast_grade(im, 0.55)
 
         def dr(d):
-            text(d, (110, 120), "The pipeline", 40, "demi", fill=WATER, alpha=int(255 * fade(t, 0, 99, 0.4)))
+            text(d, (110, 120), "The Sofia-style flow", 40, "demi", fill=WATER, alpha=int(255 * fade(t, 0, 99, 0.4)))
             for k, (a, b) in enumerate(steps):
                 al = int(255 * fade(t, 0.5 + k * 1.1, 99, 0.5))
                 y = 210 + k * 150
@@ -348,7 +370,7 @@ def sc_verification(n):
     ax = fig.add_axes([0.30, 0.06, 0.40, 0.71]); ax.set_axis_off()
     fig.text(0.08, 0.9, "Gate G5 · a 2-D sloshing lake with moving shorelines (Thacker)", fontsize=34, weight="bold")
     sub = fig.text(0.08, 0.84, "", fontsize=22, color="#b8c9d0")
-    fig.text(0.73, 0.5, "depth: blue\ndry bed: brown\nexact shoreline: pink", fontsize=22, color="#b8c9d0", va="center")
+    fig.text(0.73, 0.5, "depth: blue\ndry bed: brown\nexact shoreline: pink\n\nfloat64, 1e-5 m film thresholds.\nPale specks outside the pink line\nare films of a few mm left by\nthe receding shore (wet/dry\nartefact at 128 x 128 cells).", fontsize=22, color="#b8c9d0", va="center")
     im0 = None
     for i in range(n2):
         k = int(i / n2 * len(B["t"])) % len(B["t"])
@@ -363,7 +385,8 @@ def sc_verification(n):
             im0 = ax.imshow(rgb, interpolation="nearest")
         else:
             im0.set_data(rgb)
-        sub.set_text(f"t = {B['t'][k]:.2f} s · mass conserved to {abs(B['mass_rel'][k]):.0e} · water depth never negative")
+        mr = abs(B['mass_rel'][k])
+        sub.set_text(f"t = {B['t'][k]:.2f} s · mass conserved to " + ("round-off (float64)" if mr < 1e-13 else f"{mr:.0e}") + " · water depth never negative")
         yield fig_to_im(fig)
     plt.close(fig)
     fig, axs = plt.subplots(1, 3, figsize=(19.2, 10.8))
@@ -599,7 +622,7 @@ def sc_gpu(n):
     sc = ST75["scenarios"]
     fig = plt.figure(figsize=(19.2, 10.8))
     fig.text(0.06, 0.9, "On the GPU: the whole river at 75 m", fontsize=40, weight="bold")
-    stats = [("380 M", "cell updates / s on one Tesla T4 (float32 kernels)"), ("8 / 8", "graded verification gates in float64"),
+    stats = [(f"{ST75['cell_updates_per_s'] / 1e6:.0f} M", f"cell updates / s, this run, one T4 (G9 benchmark peak {F64['gates']['G9_performance']['cell_updates_per_s'] / 1e6:.0f} M)"), ("8 / 8", "graded verification gates in float64"),
              ("0.62 M × 5", "cells × scenarios batched, 288 simulated hours"), ("±1.9 mm", "pool-level grid convergence (106/75/53 m)")]
     for j, (a, b) in enumerate(stats):
         fig.text(0.06, 0.74 - j * 0.155, a, fontsize=52, weight="bold", color=["#4fb3e0", "#8fc35b", "#f0f5f7", "#e3b558"][j])
@@ -645,7 +668,7 @@ def sc_end(n):
         yield overlay(im, dr)
 
 
-SCENES = [("title", sc_title, 6), ("pipeline", sc_pipeline, 8), ("verification", sc_verification, 19), ("seal", sc_seal, 5),
+SCENES = [("inspired", sc_inspired, 6), ("title", sc_title, 6), ("pipeline", sc_pipeline, 8), ("verification", sc_verification, 19), ("seal", sc_seal, 5),
           ("flight", sc_flight, None), ("pools", sc_pools, 16), ("score", sc_score, 9), ("forecast", sc_forecast, 12),
           ("gpu", sc_gpu, 9), ("end", sc_end, 8)]
 

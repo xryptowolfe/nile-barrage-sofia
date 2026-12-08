@@ -63,7 +63,7 @@ def nile_pools():
     def draw(i):
         for ln, (k, *_) in zip(lines, scen):
             ln.set_data(s, T["rise"][k][i])
-        title.set_text(f"2-D shallow-water simulation, 922 km of Nile at 150 m · gates closed for {T['t_h'][i]:.0f} h")
+        title.set_text(f"2-D shallow-water simulation, Nile km 10–932 at 150 m · gates closed for {T['t_h'][i]:.0f} h")
         return lines
     frames = list(range(len(T["t_h"]))) + [len(T["t_h"]) - 1] * 8
     save(FuncAnimation(fig, draw, frames=frames), "nile_pools.gif", 6)

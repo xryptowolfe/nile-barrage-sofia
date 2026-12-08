@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nile Barrage Blind Test</title>
-<meta name="claude:search" content="A technical report on a symbolic-to-GPU shallow-water solver and a sealed blind test that predicts where irrigation barrages sit on the Nile. It plays back simulated pools filling along 922 km of river, maps predicted against real barrage sites, and lists every verification gate with convergence plots. It opens with a short film over satellite imagery and reads like a hydrographic survey sheet with long-profile charts, a river map and animated test cases.">
+<meta name="claude:search" content="A technical report on a symbolic-to-GPU shallow-water solver and a sealed blind test that predicts where irrigation barrages sit on the Nile. It plays back simulated pools filling along the Nile from Aswan to the Delta apex (km 10–932), maps predicted against real barrage sites, and lists every verification gate with convergence plots. It opens with a short film over satellite imagery and reads like a hydrographic survey sheet with long-profile charts, a river map and animated test cases.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: a technical report for engineers and reviewers, finding first, every number traceable
    IDEA a hydrographic survey sheet of the Nile: long profile, chainage scale, river plan, test logs
-   PICTURE the 922 km long profile of water-level rise as the barrages close, played over four days
+   PICTURE the long profile (km 10–932) of water-level rise as the barrages close, played over four days
    COLOUR white paper, ink, Nile blue for water and ground truth, survey magenta for sealed predictions, desert ochre for speculation
    TYPE Overpass 800 for titles and figures, Overpass for text
    LAYOUT title and finding across the top, full-width profile beneath, figures in a row; then map beside the scorecard; stacked below 600px */
@@ -136,8 +136,8 @@ footer a,main a{color:var(--water)}
 
 <section class="band" id="inside">
  <div class="wrap">
-  <h2>Inside a pool: the Assiut reach in two dimensions</h2>
-  <p>The 2-D solution in the channel-fitted grid between <span id="win-range" class="tnum"></span>, drawn plan-view with the cross-channel axis stretched four times. Colour is the level rise over the natural river; sand marks dry land. Top: the real Assiut barrage. Bottom: the sealed prediction, 8.6 km downstream.</p>
+  <h2>Inside a pool: the <span id="win-name">Assiut</span> reach in two dimensions</h2>
+  <p>The 2-D solution in the channel-fitted grid between <span id="win-range" class="tnum"></span>, drawn plan-view with the cross-channel axis stretched four times. Colour is the level rise over the natural river; sand marks dry land. <span id="win-cap">Top: the real Assiut barrage. Bottom: the sealed prediction, 8.6 km downstream.</span></p>
   <div class="controls"><select id="winsel" aria-label="Reach"></select><span class="tnum muted" id="tlabel2"></span></div>
   <div class="fig" style="min-height:260px"><canvas id="strip" aria-label="Two plan-view strips of the river coloured by level rise"></canvas></div>
   <div class="key" id="stripkey"></div>
@@ -384,11 +384,21 @@ function drawNull(){
 }
 
 /* ---------------------------------------------------------------- 2-D strips */
-let stripBytes=null,stripWin=null;
+let stripBytes=null,stripWin=null,stripTitles=['',''];
 function decodeWin(name){
   const W=D.strips.windows[name];stripWin=name;
   stripBytes={};for(const k of ['ground_truth','sealed_macro'])stripBytes[k]=W[k].map(hx=>{const a=new Uint8Array(hx.length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(hx.substr(2*i,2),16);return a});
   $('win-range').textContent=`${W.s_km[0].toFixed(0)} and ${W.s_km[W.s_km.length-1].toFixed(0)} km`;
+  const a=W.s_km[0],b=W.s_km[W.s_km.length-1],inW=x=>x>=a&&x<=b;
+  const gt=D.site.variants.macro_only.pairs.find(p=>inW(p.gt_km)),pr=(D.tr?D.tr.sites.sealed_macro:[]).find(p=>inW(p.s_km));
+  const nm=gt?gt.gt:name.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+  stripTitles=[gt?`Real barrage: ${gt.gt} (${gt.gt_km.toFixed(0)} km)`:'No real barrage in this reach',
+               pr?`Sealed prediction (${pr.s_km.toFixed(0)} km)`:'No sealed prediction in this reach'];
+  $('win-name').textContent=nm;
+  let cap=`Top: ${gt?`the real ${gt.gt} barrage`:'no real barrage in this reach'}. Bottom: `;
+  if(pr&&gt){const d=pr.s_km-gt.gt_km;cap+=`the sealed prediction, ${Math.abs(d).toFixed(1)} km ${d>=0?'downstream':'upstream'}.`}
+  else cap+=pr?'the sealed prediction.':'no sealed prediction in this reach.';
+  $('win-cap').textContent=cap;
 }
 function ramp(t){const a=[[239,246,250],[158,202,225],[66,146,198],[8,81,156],[8,40,90]];t=Math.max(0,Math.min(1,t))*(a.length-1);const i=Math.min(a.length-2,Math.floor(t)),f=t-i;return a[i].map((v,j)=>Math.round(v+(a[i+1][j]-v)*f))}
 function drawStrip(){
@@ -406,7 +416,7 @@ function drawStrip(){
       const d=v*0.025-0.5,cc=ramp(d/5);id.data[o]=cc[0];id.data[o+1]=cc[1];id.data[o+2]=cc[2];id.data[o+3]=255}
     ictx.putImageData(id,0,0);ctx.imageSmoothingEnabled=false;
     const y0=gap+r*(sh+gap);ctx.drawImage(img,0,y0,cw,sh);
-    ctx.fillStyle=ink;ctx.font='600 14px Overpass, Arial';ctx.fillText(r?'Sealed prediction (538 km)':'Real barrage: Assiut (529 km)',0,y0-8);
+    ctx.fillStyle=ink;ctx.font='600 14px Overpass, Arial';ctx.fillText(stripTitles[r],0,y0-8);
     const sites=r?D.tr.sites.sealed_macro:D.tr.sites.ground_truth;
     for(const st of sites){if(st.s_km<W.s_km[0]||st.s_km>W.s_km[ns-1])continue;const x=(st.s_km-W.s_km[0])/(W.s_km[ns-1]-W.s_km[0])*cw;ctx.fillStyle=col(r?'--pred':'--water');ctx.fillRect(x-1.5,y0-2,3,sh+4)}
   });
@@ -577,7 +587,7 @@ async function boot(){
     if(D.tr){$('q-low').textContent=`${D.tr.Q} m³/s`;if(D.tr.rise.gt_plus_speculative)$('herokey').insertAdjacentHTML('beforeend',`<span><i class="sw" style="background:var(--sand)"></i>Real barrages + forecast fifth (dashed)</span>`);const sl=$('tslider');sl.max=D.tr.t_h.length-1;sl.oninput=()=>setFrame(+sl.value);$('play').onclick=togglePlay;
       try{D.strips=await getJSON('strips.json');const sel=$('winsel');sel.innerHTML=Object.keys(D.strips.windows).map(k=>`<option value="${esc(k)}">${esc(k.replace('_',' ').replace(/\b\w/g,c=>c.toUpperCase()))} reach</option>`).join('');
         sel.value=D.strips.windows.assiut?'assiut':sel.options[0].value;decodeWin(sel.value);sel.onchange=()=>{decodeWin(sel.value);drawStrip()};stripKey();watch($('strip'),drawStrip)}catch(e){D.strips=null}
-      setFrame(D.tr.t_h.length-1);watch($('hero'),drawHero);corrections();poolTable();}
+      setFrame(D.tr.t_h.length-1);watch($('hero'),drawHero);poolTable();}
     D.stoker=await getJSON('stoker.json');watch($('stoker'),drawStoker);player($('playS'),()=>fS,v=>{fS=v},()=>D.stoker.t.length,drawStoker,120);
     D.thacker=await getJSON('thacker.json');fT=D.thacker.t.length-1;watch($('thacker'),drawThacker);player($('playT'),()=>fT,v=>{fT=v},()=>D.thacker.t.length,drawThacker,120);
     $('loading').textContent='';
