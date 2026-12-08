@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nile Barrage Blind Test</title>
+<meta name="claude:search" content="A technical report on a symbolic-to-GPU shallow-water solver and a sealed blind test that predicts where irrigation barrages sit on the Nile. It plays back simulated pools filling along 922 km of river, maps predicted against real barrage sites, and lists every verification gate with convergence plots. It reads like a hydrographic survey sheet with long-profile charts, a river map and animated test cases.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical report for engineers and reviewers, finding first, every number traceable
+   IDEA a hydrographic survey sheet of the Nile: long profile, chainage scale, river plan, test logs
+   PICTURE the 922 km long profile of water-level rise as the barrages close, played over four days
+   COLOUR white paper, ink, Nile blue for water and ground truth, survey magenta for sealed predictions, desert ochre for speculation
+   TYPE Overpass 800 for titles and figures, Overpass for text
+   LAYOUT title and finding across the top, full-width profile beneath, figures in a row; then map beside the scorecard; stacked below 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1c24);--ink:light-dark(#13242e,#e4edf1);--muted:light-dark(#566770,#9db0b9);--rule:light-dark(#d9e0e3,#26404d);--panel:light-dark(#f3f7f8,#12262f);--water:light-dark(#0b6e99,#4fb3e0);--waterf:light-dark(#0b6e9933,#4fb3e040);--pred:light-dark(#c8106f,#ff62b0);--sand:light-dark(#b07a12,#e3b558);--green:light-dark(#4d7c2a,#8fc35b);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(26px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--panel)}
+h1{font-weight:800;font-size:clamp(30px,4.2vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance;max-width:24ch}
+h2{font-weight:800;font-size:clamp(24px,2.6vw,32px);line-height:1.1;letter-spacing:-.015em;margin:0 0 10px;text-wrap:balance}
+h3{font-weight:800;font-size:18px;margin:18px 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+.lede{font-size:18px;max-width:70ch}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg);font-weight:600;font-size:15px}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:6px 0}
+nav.scroll a:hover,nav.scroll a:focus-visible{color:var(--water);text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.fig{position:relative;min-height:340px}
+.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:Overpass,Arial,sans-serif;font-size:13px;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.hero{min-height:380px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:10px 0 4px}
+button{font:600 15px Overpass,Arial,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--panel)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+input[type=range]{width:min(420px,100%);accent-color:var(--water);height:44px}
+select{font:16px Overpass,Arial,sans-serif;min-height:44px;padding:0 10px;border-radius:6px;border:1px solid var(--ink);background:var(--bg);color:var(--ink)}
+.tnum{font-variant-numeric:tabular-nums;white-space:nowrap}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(11.5em,1fr));gap:0;border-top:2px solid var(--ink);margin-top:18px}
+.figs>div{padding:12px 14px 12px 0;border-bottom:1px solid var(--rule)}
+.figs.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.big{font-weight:800;font-size:clamp(28px,3.2vw,40px);line-height:1;letter-spacing:-.02em;white-space:nowrap}
+.figs .lab{font-size:14px;color:var(--muted);margin-top:6px}
+.grid2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(18px,3vw,44px);align-items:start}
+.grid2e{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,44px);align-items:start}
+@media(max-width:760px){.grid2,.grid2e{grid-template-columns:minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:800;border-bottom:2px solid var(--ink)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pass{color:var(--green);font-weight:800}
+.fail{color:var(--bad);font-weight:800}
+.info{color:var(--muted);font-weight:800}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:8px 0}
+.key span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.sw{display:inline-block;width:22px;height:4px;border-radius:2px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%}
+pre{background:var(--panel);border:1px solid var(--rule);padding:14px;border-radius:6px;overflow-x:auto;font-size:14px;line-height:1.5}
+code{overflow-wrap:anywhere;font-size:.92em}
+.note{border-left:3px solid var(--sand);padding:4px 0 4px 14px;margin:14px 0;max-width:80ch}
+.smalls{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.smalls .fig{min-height:240px}
+.cap{font-size:14px;color:var(--muted);margin:6px 0 0}
+#loading{font-size:14px;color:var(--muted)}
+footer{font-size:14px;color:var(--muted)}
+footer a,main a{color:var(--water)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--muted)}.hero{min-height:300px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>A sealed physics model placed two of four Nile barrages within 9 km of the real ones</h1>
+  <p class="lede">A gravity-command model chose barrage sites on the 932 km Nile from Aswan to the Delta apex using only terrain and water masks. The predictions were hashed before any barrage location was read. It beats random siting (p = <span id="p-unif" class="tnum">…</span>) but not, convincingly, engineer-style regular spacing (p = <span id="p-reg" class="tnum">…</span>). The same Warp solver, which passes every Sofia-style verification gate, then shows how each set of barrages ponds the river.</p>
+  <p id="loading">Loading results…</p>
+ </div>
+</header>
+<nav class="scroll" aria-label="Sections"><a href="#pools">Pools</a><a href="#blind">Blind test</a><a href="#inside">Inside a pool</a><a href="#speculation">Speculative sites</a><a href="#verification">Verification</a><a href="#terrain">Real-terrain checks</a><a href="#corrections">Corrections</a><a href="#reproduce">Reproduce</a></nav>
+<main>
+<section class="band" id="pools">
+ <div class="wrap">
+  <h2>Four pools in four days: closing the gates on the simulated Nile</h2>
+  <p class="muted small">Rise of the river level above the natural river at the same moment, along the channel from Aswan. Dips below a barrage (cut at −0.5 m) are the downstream reach running short while its pool fills. 2-D Saint-Venant on a 150 m channel-fitted grid, design low flow <span id="q-low" class="tnum"></span>, every scenario started from the same natural state.</p>
+  <div class="controls">
+   <button id="play" aria-pressed="false">Play</button>
+   <input id="tslider" type="range" min="0" max="0" value="0" aria-label="Simulated time">
+   <span class="tnum" id="tlabel">t = 0 h</span>
+  </div>
+  <div class="key" id="herokey"><span><i class="sw" style="background:var(--water)"></i>Real barrages (Esna, Nag Hammadi, Assiut, Delta pool)</span><span><i class="sw" style="background:var(--pred)"></i>Sealed prediction (tier-1 model)</span></div>
+  <div class="fig hero"><svg id="hero" role="img" aria-label="Level rise above the natural river along the Nile for real and predicted barrages"></svg></div>
+  <div class="figs" id="figs"></div>
+  <h3 id="pooltitle"></h3>
+  <div class="scroll"><table class="stack" id="pooltab"></table></div>
+  <p class="small muted" id="poolnote"></p>
+ </div>
+</section>
+
+<section class="band alt" id="blind">
+ <div class="wrap grid2">
+  <div>
+   <h2>Where the model put them</h2>
+   <div class="key"><span><i class="dot" style="background:var(--water)"></i>Real barrage (OSM)</span><span><i class="dot" style="background:var(--pred)"></i>Sealed tier-1 prediction</span><span><i class="dot" style="border:2px solid var(--pred)"></i>Sealed with micro refinement</span><span><i class="dot" style="background:var(--sand)"></i>Post-hoc forecast site</span></div>
+   <div class="fig" style="min-height:620px"><svg id="map" role="img" aria-label="Map of the Nile from Aswan to the sea with real, predicted and speculative barrage sites"></svg></div>
+  </div>
+  <div>
+   <h2>Scorecard after unblinding</h2>
+   <p>Each real barrage is matched one-to-one to a prediction by chainage (Hungarian assignment). Null models draw 100 000 random site sets along the same river.</p>
+   <div class="scroll"><table class="stack" id="pairs"></table></div>
+   <h3>Against chance</h3>
+   <div class="fig" style="min-height:230px"><svg id="null" role="img" aria-label="Distribution of mean siting error for random and regularly spaced barrages, with the model's error marked"></svg></div>
+   <div class="scroll"><table id="variants"></table></div>
+   <p class="small muted" id="sealtext"></p>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="inside">
+ <div class="wrap">
+  <h2>Inside a pool: the Assiut reach in two dimensions</h2>
+  <p>The 2-D solution in the channel-fitted grid between <span id="win-range" class="tnum"></span>, drawn plan-view with the cross-channel axis stretched four times. Colour is the level rise over the natural river; sand marks dry land. Top: the real Assiut barrage. Bottom: the sealed prediction, 8.6 km downstream.</p>
+  <div class="controls"><select id="winsel" aria-label="Reach"></select><span class="tnum muted" id="tlabel2"></span></div>
+  <div class="fig" style="min-height:260px"><canvas id="strip" aria-label="Two plan-view strips of the river coloured by level rise"></canvas></div>
+  <div class="key" id="stripkey"></div>
+ </div>
+</section>
+
+<section class="band alt" id="speculation">
+ <div class="wrap grid2e">
+  <div>
+   <h2>Speculative sites: where a fifth barrage would pay most</h2>
+   <p>After unblinding, the same frozen objective was asked one forward question: <b>given the four real barrages</b>, where would one more barrage command the most new land? This is a forecast made after the ground truth was read. It is not part of the seal and it is not a finding.</p>
+   <div class="figs two" id="fcast"></div>
+   <div class="scroll"><table class="stack" id="spec"></table></div>
+   <p class="small" id="fcastwhy" style="margin-top:12px"></p>
+   <p class="note small" id="specnote"></p>
+   <p class="note small" id="branchnote"></p>
+  </div>
+  <div>
+   <div class="fig" style="min-height:300px"><svg id="marg" role="img" aria-label="Marginal commanded area of a fifth barrage along the river"></svg></div>
+   <div class="key"><span><i class="sw" style="background:var(--sand)"></i>given the real barrages</span><span><i class="sw" style="background:var(--pred)"></i>given the sealed tier-1 sites</span></div>
+   <p class="cap">Extra commanded area from one more barrage placed at each chainage. Dotted lines are the real barrages.</p>
+   <h3>Optimal sites for K barrages</h3>
+   <div class="scroll"><table id="ksweep"></table></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="verification">
+ <div class="wrap">
+  <h2>Verification: every gate, every number</h2>
+  <p>The flux, update and boundary kernels are emitted from a SymPy statement of the shallow-water law (common-subexpression-eliminated), compiled by NVIDIA Warp, and gated against exact solutions in the spirit of Sofia's validation workflow. <span id="vvdev"></span></p>
+  <div class="scroll"><table class="stack" id="gates"></table></div>
+  <h3>Every verification run, including the one that failed</h3>
+  <div class="scroll"><table class="stack" id="vvruns"></table></div>
+  <p class="note small" id="vvstory"></p>
+  <h3>Convergence against exact solutions</h3>
+  <div class="smalls" id="convs"></div>
+  <div class="grid2e" style="margin-top:22px">
+   <div>
+    <h3>Stoker dam break vs the exact Riemann solution</h3>
+    <div class="controls"><button id="playS" aria-pressed="false">Play</button><span class="tnum muted" id="tS"></span></div>
+    <div class="fig" style="min-height:260px"><svg id="stoker" role="img" aria-label="Dam-break depth profiles from two solvers and the exact solution"></svg></div>
+    <div class="key"><span><i class="sw" style="background:var(--ink)"></i>Exact</span><span><i class="sw" style="background:var(--water)"></i>HLL + MUSCL, SSP-RK2</span><span><i class="sw" style="background:var(--pred)"></i>Rusanov, 1st order</span></div>
+   </div>
+   <div>
+    <h3>Thacker's oscillating lake: a moving 2-D shoreline</h3>
+    <div class="controls"><button id="playT" aria-pressed="false">Play</button><span class="tnum muted" id="tT"></span></div>
+    <div class="fig" style="min-height:260px"><canvas id="thacker" aria-label="Water depth in a paraboloid bowl with the exact shoreline drawn over it"></canvas></div>
+    <p class="cap">Depth from the 128 × 128 solver; the outline is the exact wet region. Mass drift and error are printed live.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="terrain">
+ <div class="wrap">
+  <h2>Real-terrain checks on the Assiut reach</h2>
+  <p>Three nested grids (ratio √2) on a 115 km reach, each started from the coarser solution and run until it is steady: level change under 1 cm in 6 h and inflow equal to outflow within 1 % over that window. Eddies behind islands keep a few-percent ripple in the instantaneous face discharge; it is reported, not hidden. The 1-D column is an independent standard-step backwater solution on the same sections.</p>
+  <div class="scroll"><table id="gci"></table></div>
+  <div class="fig" style="min-height:300px;margin-top:14px"><svg id="gcifig" role="img" aria-label="Steady water level with and without the Assiut barrage, 2-D on three grids against 1-D"></svg></div>
+  <div id="gcitext"></div>
+ </div>
+</section>
+
+<section class="band" id="corrections">
+ <div class="wrap grid2e">
+  <div>
+   <h2>Corrections to the original project</h2>
+   <p>The starting project reported that its top candidates landed <b>1.22 km</b> from the Rosetta barrage and <b>0.69 km</b> from the Damietta barrage. Re-scored against chance on its own 19 × 24 km box:</p>
+   <div class="scroll"><table id="audit"></table></div>
+   <p class="small muted" id="auditverdict"></p>
+  </div>
+  <div>
+   <h2>What failed, and what is approximate</h2>
+   <ul id="limits"></ul>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="reproduce">
+ <div class="wrap">
+  <h2>Reproduce</h2>
+  <p>CPU runs reproduce everything here on a laptop. The Colab notebook runs the full-resolution GPU versions on a T4: 75 m full-river steady states to uniform discharge and the finer convergence ladder.</p>
+  <div class="controls"><button id="copy">Copy commands</button><span id="copied" class="muted small" role="status"></span></div>
+<pre id="cmds">pip install -e ".[geo,test]"
+pytest -q                                   # fast gates, CPU Warp
+python scripts/run_vv.py --level quick      # full V&amp;V report -&gt; results/vv/
+bash scripts/fetch_dem90.sh &amp;&amp; python scripts/build_corridor.py
+python scripts/run_siting_blind.py          # predictions + SHA-256 seal (no ground truth read)
+python scripts/unblind_evaluate.py          # verify seal, unblind, score vs null models
+python scripts/run_nile_reach.py strip --grids "212.1,212.1;150,150;106.1,106.1"
+python scripts/run_nile_reach.py transient --ds 150 --dn 150 --scen natural --out results/reach/transient_150_natural.json
+python scripts/run_nile_reach.py gci --out results/reach/gci_assiut.json
+python scripts/build_web_data.py            # -&gt; web/data/*.json
+# GPU: open colab/nile_sofia_t4.ipynb on a T4 runtime</pre>
+ </div>
+</section>
+</main>
+<footer class="band">
+ <div class="wrap">
+  <p>Data: Copernicus GLO-90 DEM (© DLR/ESA, Copernicus programme), ESA WorldCover 2021 (CC BY 4.0), barrage locations © OpenStreetMap contributors (ODbL). Solver: SymPy → NVIDIA Warp. Method inspired by Fermioniq's Sofia prompt-to-validated-solver workflow; this is an independent reimplementation, not Sofia itself.</p>
+ </div>
+</footer>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const col=n=>{const d=document.createElement('i');d.style.color=`var(${n})`;document.body.appendChild(d);const c=getComputedStyle(d).color;d.remove();return c};
+const f1=v=>v==null?'–':(+v).toFixed(1), f2=v=>v==null?'–':(+v).toFixed(2);
+const fp=v=>v==null?'–':(v<0.001?'< 0.001':(+v).toFixed(3));
+const D={};
+const watch=(el,fn)=>{const ro=new ResizeObserver(()=>fn());ro.observe(el);return ro};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+async function getJSON(name){
+  const r=await fetch('data/'+name);
+  if(!r.ok) throw new Error(name+' '+r.status);
+  const reader=r.body.getReader();let got=0;const parts=[];
+  for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);got+=value.length;$('loading').textContent=`Loading ${name}: ${(got/1e6).toFixed(1)} MB`;}
+  const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+function axisTicks(lo,hi,n){const span=hi-lo,step0=span/n,mag=10**Math.floor(Math.log10(step0));const step=[1,2,2.5,5,10].map(m=>m*mag).find(s=>s>=step0);const out=[];for(let v=Math.ceil(lo/step)*step;v<=hi+1e-9;v+=step)out.push(+v.toFixed(10));return out}
+
+/* ---------------------------------------------------------------- hero: pools filling */
+let frame=0,timer=null;
+function drawHero(){
+  const s=$('hero'),T=D.tr;if(!T)return;
+  const W=s.clientWidth,H=s.clientHeight,m={l:46,r:16,t:40,b:46},w=W-m.l-m.r,h=H-m.t-m.b;
+  const X=v=>m.l+v/950*w,Y=v=>m.t+h-(v+0.5)/5.5*h;
+  const gt=T.rise.ground_truth[frame],pr=T.rise.sealed_macro[frame],sp=T.rise.gt_plus_speculative?T.rise.gt_plus_speculative[frame]:null,sk=T.s_km;
+  const path=a=>a.map((v,i)=>`${i?'L':'M'}${X(sk[i]).toFixed(1)},${Y(Math.max(-0.5,v)).toFixed(1)}`).join('');
+  let g='';
+  for(const v of axisTicks(0,5,5))g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  g+=`<text x="${m.l-8}" y="${m.t-14}" text-anchor="end">m</text>`;
+  const cities=D.site.cities.filter(c=>c.km!=null&&(W>520||['Aswan','Luxor','Assiut','Cairo'].includes(c.name)));
+  let lastX=-1e9;for(const c of cities.slice().sort((a,b)=>a.km-b.km)){const x=X(c.km);g+=`<line x1="${x}" x2="${x}" y1="${m.t+h}" y2="${m.t+h+6}" stroke="var(--muted)"/>`;if(x-lastX>c.name.length*7+8){g+=`<text x="${x}" y="${m.t+h+20}" text-anchor="middle" style="fill:var(--muted)">${esc(c.name)}</text>`;lastX=x}}
+  g+=`<text x="${W-m.r}" y="${H-6}" text-anchor="end" style="fill:var(--muted)">km from Aswan</text>`;
+  if(sp)g+=`<path d="${path(sp)}" fill="none" stroke="var(--sand)" stroke-width="2.5" stroke-dasharray="6 3"/>`;
+  g+=`<path d="${path(gt)}L${X(sk[sk.length-1])},${Y(0)}L${X(sk[0])},${Y(0)}Z" fill="var(--waterf)"/><path d="${path(gt)}" fill="none" stroke="var(--water)" stroke-width="2.5"/>`;
+  g+=`<path d="${path(pr)}" fill="none" stroke="var(--pred)" stroke-width="2"/>`;
+  for(const st of D.site.gt_main){const x=X(Math.min(st.km,940));g+=`<line x1="${x}" x2="${x}" y1="${m.t-4}" y2="${m.t+h}" stroke="var(--water)" stroke-dasharray="2 4"/>`;if(W>520||st.site!=='Delta (Mohamed Ali)')g+=`<text x="${x}" y="${m.t-10}" text-anchor="${st.km>900?'end':'middle'}" style="fill:var(--water);font-weight:800">${esc(st.site.replace(' (Mohamed Ali)',''))}</text>`}
+  for(const p of D.site.pred.macro_only){const x=X(p.km);g+=`<path d="M${x-6},${m.t+h-1}L${x+6},${m.t+h-1}L${x},${m.t+h-12}Z" fill="var(--pred)"/>`}
+  if(sp&&D.site.posthoc){const x=X(D.site.posthoc.given_real.sites[0].chainage_km);g+=`<path d="M${x-6},${m.t+h-1}L${x+6},${m.t+h-1}L${x},${m.t+h-12}Z" fill="var(--sand)"/>`}
+  const tmax=T.t_h[T.t_h.length-1];
+  g+=`<text x="${W-m.r}" y="${m.t+16}" text-anchor="end" style="font-weight:800">t = ${T.t_h[frame].toFixed(0)} h of ${tmax.toFixed(0)} h</text>`;
+  s.innerHTML=g;
+  $('tlabel').textContent=`t = ${T.t_h[frame].toFixed(0)} h (${(T.t_h[frame]/24).toFixed(1)} days)`;
+  $('tlabel2').textContent=`t = ${T.t_h[frame].toFixed(0)} h`;
+  drawStrip();
+}
+function setFrame(k){frame=k;$('tslider').value=k;drawHero()}
+function togglePlay(){
+  const b=$('play');
+  if(timer){clearInterval(timer);timer=null;b.textContent='Play';b.setAttribute('aria-pressed','false');return}
+  b.textContent='Pause';b.setAttribute('aria-pressed','true');
+  if(frame>=D.tr.t_h.length-1)setFrame(0);
+  timer=setInterval(()=>{if(frame>=D.tr.t_h.length-1){togglePlay();return}setFrame(frame+1)},reduce?600:220);
+}
+
+function poolTable(){
+  const T=D.tr;if(!T||!T.pools)return;
+  const nm={ground_truth:'Real',sealed_macro:'Sealed tier-1',gt_plus_speculative:'Real + forecast'};
+  const realAt=km=>{const g=D.site.gt_main.find(g=>Math.abs(g.km-km)<2);return g?g.site.replace(' (Mohamed Ali)',''):''};
+  $('pooltitle').textContent=`Simulated pools after ${T.t_h[T.t_h.length-1].toFixed(0)} hours`;
+  const rows=[];for(const [k,v] of Object.entries(T.pools))for(const p of v)rows.push([k,p]);
+  $('pooltab').innerHTML=`<thead><tr><th>Scenario</th><th class="n">Barrage km</th><th class="n">Design pool m</th><th class="n">Simulated pool m</th><th class="n">Head m</th><th class="n">Backwater km</th></tr></thead><tbody>`+
+   rows.map(([k,p])=>`<tr><td style="color:var(${k==='sealed_macro'?'--pred':k==='ground_truth'?'--water':'--sand'});font-weight:600">${esc(nm[k]||k)}${k!=='sealed_macro'&&realAt(p.km)?' · '+esc(realAt(p.km)):k==='gt_plus_speculative'?' · forecast':''}</td><td class="n">${f1(p.km)}</td><td class="n">${p.target.toFixed(2)}</td><td class="n">${p.pool.toFixed(2)}</td><td class="n">${p.head.toFixed(2)}</td><td class="n">${f1(p.backwater_km)}</td></tr>`).join('')+'</tbody>';
+  $('poolnote').textContent=`Head is the pool minus the natural level just downstream; backwater is how far upstream the rise exceeds 10 cm. The Delta pool is a fixed outlet stage, so it has no row. After ${(T.t_h[T.t_h.length-1]/24).toFixed(0)} days the natural 2-D river is itself still filling from its 1-D start (in the channel, not over the banks), so every pool is read against the natural run at the same moment. Wall time on one CPU core: ${Object.entries(T.wall_s).map(([k,v])=>`${nm[k]||k} ${Math.round(v/60)} min`).join(', ')}.`;
+}
+
+/* ---------------------------------------------------------------- key figures */
+function figures(){
+  const v=D.site.variants.macro_only,vf=D.site.variants.full,vv=D.vv[['gpu_full_f64','gpu_full','cpu_quick'].find(k=>D.vv[k])||Object.keys(D.vv)[0]];
+  const pv=D.vv.gpu_full||D.vv.gpu_full_run1||vv,cpu=D.vv.cpu_quick;
+  const passed=vv.rows.filter(r=>r.status==='PASS').length,gated=vv.rows.filter(r=>r.status!=='INFO').length;
+  const hits=v.pairs.filter(p=>p.error_km<=10).length;
+  const items=[
+    [`${hits} of 4`,'real barrages within 10 km of a sealed site'],
+    [`${f1(v.mean_km)} km`,`mean siting error; random sites ${f1(D.site.nulls.uniform.median_km)} km`],
+    [fp(v.p_uniform),'p versus random siting'],
+    [fp(v.p_regular),'p versus regular spacing'],
+    [`${passed}/${gated}`,`verification gates passed (${vv.platform?.gpu||'CPU'}, ${vv.precision==='f64'?'float64':'float32'})`],
+    [`${(pv.facts.rate/1e6).toFixed(0)} M`,`cell updates / s on ${esc(pv.platform?.gpu||pv.device)}${cpu&&pv!==cpu?`, ${Math.round(pv.facts.rate/cpu.facts.rate)}× one CPU core`:''}`]];
+  $('figs').innerHTML=items.map(([a,b])=>`<div><div class="big">${a}</div><div class="lab">${b}</div></div>`).join('');
+  $('p-unif').textContent=fp(v.p_uniform);$('p-reg').textContent=fp(v.p_regular);
+}
+
+/* ---------------------------------------------------------------- map */
+function drawMap(){
+  const s=$('map'),S=D.site,W=s.clientWidth,H=s.clientHeight;
+  const lon0=29.9,lon1=32.6+0.45,lat0=23.85,lat1=31.7,k=Math.cos(27.5*Math.PI/180);
+  const sc=Math.min((W-20)/((lon1-lon0)*k),(H-20)/(lat1-lat0));
+  const ox=(W-(lon1-lon0)*k*sc)/2;
+  const P=(lo,la)=>[ox+(lo-lon0)*k*sc,10+(lat1-la)*sc];
+  let g='';
+  for(const name of ['main','rosetta','damietta']){const L=S.lines[name];g+=`<path d="${L.lon.map((lo,i)=>{const [x,y]=P(lo,L.lat[i]);return (i?'L':'M')+x.toFixed(1)+','+y.toFixed(1)}).join('')}" fill="none" stroke="var(--water)" stroke-width="${name==='main'?3:2}" stroke-linejoin="round"/>`}
+  for(const c of S.cities){const [x,y]=P(c.lon,c.lat);const right=c.lon<31.0;g+=`<circle cx="${x}" cy="${y}" r="2.5" fill="var(--muted)"/><text x="${x+(right?-8:8)}" y="${y+4}" text-anchor="${right?'end':'start'}" style="fill:var(--muted)">${esc(c.name)}</text>`}
+  for(const e of S.excluded){const [x,y]=P(e.lon,e.lat);g+=`<rect x="${x-4}" y="${y-4}" width="8" height="8" fill="var(--muted)"/>`}
+  const mark=(lo,la,kind,lab,side)=>{const [x,y]=P(lo,la);let m='';
+    if(kind==='gt')m=`<circle cx="${x}" cy="${y}" r="6.5" fill="var(--water)" stroke="var(--bg)" stroke-width="1.5"/>`;
+    else if(kind==='pred')m=`<circle cx="${x}" cy="${y}" r="5" fill="var(--pred)" stroke="var(--bg)" stroke-width="1.5"/>`;
+    else if(kind==='full')m=`<circle cx="${x}" cy="${y}" r="8" fill="none" stroke="var(--pred)" stroke-width="2"/>`;
+    else m=`<path d="M${x},${y-8}L${x+7},${y+5}L${x-7},${y+5}Z" fill="var(--sand)" stroke="var(--bg)" stroke-width="1.5"/>`;
+    if(lab)m+=`<text x="${x+(side<0?-12:12)}" y="${y+4}" text-anchor="${side<0?'end':'start'}" style="font-weight:800;fill:var(--${kind==='gt'?'water':kind==='spec'?'sand':'pred'})">${esc(lab)}</text>`;return m};
+  for(const p of S.pred.full)g+=mark(p.lon,p.lat,'full','',1);
+  for(const p of S.pred.macro_only)g+=mark(p.lon,p.lat,'pred',p.km+' km',-1);
+  if(S.posthoc){const p=S.posthoc.given_real.sites[0];g+=mark(p.lon,p.lat,'spec',`forecast ${f1(p.chainage_km)} km`,1)}
+  for(const st of [...S.gt_main,...S.gt_branch])g+=mark(st.lon,st.lat,'gt',st.site.replace(' (Mohamed Ali)','').replace('Damietta (Faraskur)','Faraskur'),1);
+  s.innerHTML=g;
+}
+
+/* ---------------------------------------------------------------- scorecard */
+function scorecard(){
+  const S=D.site,mac=S.variants.macro_only.pairs,full=S.variants.full.pairs;
+  $('pairs').innerHTML=`<thead><tr><th>Real barrage</th><th class="n">Chainage km</th><th class="n">Tier-1 sealed km</th><th class="n">Error km</th><th class="n">With micro km</th><th class="n">Error km</th></tr></thead><tbody>`+
+   mac.map((p,i)=>`<tr><td>${esc(p.gt)}</td><td class="n">${f1(p.gt_km)}</td><td class="n">${f1(p.pred_km)}</td><td class="n" style="font-weight:800;color:var(${p.error_km<=10?'--green':'--bad'})">${f1(p.error_km)}</td><td class="n">${f1(full[i].pred_km)}</td><td class="n">${f1(full[i].error_km)}</td></tr>`).join('')+'</tbody>';
+  const names={macro_only:'Tier-1 gravity-command DP',full:'Tier-1 + micro refinement',micro_only:'Micro features only',equal_spacing:'Equal spacing'};
+  $('variants').innerHTML=`<thead><tr><th>Sealed variant</th><th class="n">Mean error km</th><th class="n">≤10 km</th><th class="n">p vs random</th><th class="n">p vs regular</th></tr></thead><tbody>`+
+   Object.entries(S.variants).map(([k,v])=>`<tr><td>${esc(names[k]||k)}</td><td class="n">${f1(v.mean_km)}</td><td class="n">${v.hits['10.0']}/4</td><td class="n">${fp(v.p_uniform)}</td><td class="n">${fp(v.p_regular)}</td></tr>`).join('')+'</tbody>';
+  $('sealtext').textContent=`Seal: SHA-256 ${S.seal.sha256.slice(0,16)}… of predictions.json at ${S.seal.utc}; config ${S.seal.config_sha256.slice(0,12)}…; ground truth file ${S.seal.gt_sha256.slice(0,12)}… read only after the seal verified. Delta barrage chainage lies 3 km down the branches, past the main stem's end.`;
+}
+function drawNull(){
+  const s=$('null'),S=D.site,W=s.clientWidth,H=s.clientHeight,m={l:12,r:12,t:22,b:34},w=W-m.l-m.r,h=H-m.t-m.b;
+  const hu=S.null_hist.uniform,hr=S.null_hist.regular_spacing,n=hu.length,mx=Math.max(...hu,...hr),bw=300/n;
+  const X=v=>m.l+v/300*w,Y=v=>m.t+h-v/mx*h;
+  const area=a=>'M'+X(0)+','+Y(0)+a.map((v,i)=>`L${X(i*bw)},${Y(v)}L${X((i+1)*bw)},${Y(v)}`).join('')+`L${X(300)},${Y(0)}Z`;
+  let g=`<path d="${area(hu)}" fill="var(--rule)"/><path d="${area(hr)}" fill="none" stroke="var(--muted)" stroke-width="1.5"/>`;
+  for(const v of axisTicks(0,300,W<520?3:6))g+=`<text x="${X(v)}" y="${H-12}" text-anchor="middle" style="fill:var(--muted)">${v}</text>`;
+  g+=`<text x="${W-m.r}" y="${H-0}" text-anchor="end" style="fill:var(--muted)">mean error, km</text>`;
+  const mk=(v,c,lab,dy)=>`<line x1="${X(v)}" x2="${X(v)}" y1="${m.t-6}" y2="${m.t+h}" stroke="var(${c})" stroke-width="2.5"/><text x="${X(v)+6}" y="${m.t+dy}" style="fill:var(${c});font-weight:800">${lab}</text>`;
+  g+=mk(S.variants.macro_only.mean_km,'--pred',`tier-1 ${f1(S.variants.macro_only.mean_km)} km`,6);
+  g+=mk(S.variants.full.mean_km,'--sand',`+micro ${f1(S.variants.full.mean_km)} km`,26);
+  g+=`<text x="${X(165)}" y="${Y(Math.max(...hu))-6}" style="fill:var(--muted)">random sites</text><text x="${X(95)}" y="${Y(Math.max(...hr))-6}" style="fill:var(--muted)">regular spacing</text>`;
+  s.innerHTML=g;
+}
+
+/* ---------------------------------------------------------------- 2-D strips */
+let stripBytes=null,stripWin=null;
+function decodeWin(name){
+  const W=D.strips.windows[name];stripWin=name;
+  stripBytes={};for(const k of ['ground_truth','sealed_macro'])stripBytes[k]=W[k].map(hx=>{const a=new Uint8Array(hx.length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(hx.substr(2*i,2),16);return a});
+  $('win-range').textContent=`${W.s_km[0].toFixed(0)} and ${W.s_km[W.s_km.length-1].toFixed(0)} km`;
+}
+function ramp(t){const a=[[239,246,250],[158,202,225],[66,146,198],[8,81,156],[8,40,90]];t=Math.max(0,Math.min(1,t))*(a.length-1);const i=Math.min(a.length-2,Math.floor(t)),f=t-i;return a[i].map((v,j)=>Math.round(v+(a[i+1][j]-v)*f))}
+function drawStrip(){
+  const c=$('strip');if(!D.strips||!stripBytes)return;
+  const W=D.strips.windows[stripWin],[ns,nn]=W.shape,dpr=devicePixelRatio||1;
+  const cw=c.clientWidth,ch=c.clientHeight;c.width=cw*dpr;c.height=ch*dpr;
+  const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,cw,ch);
+  const k=Math.min(frame,stripBytes.ground_truth.length-1),gap=34,sh=(ch-2*gap-10)/2;
+  const img=document.createElement('canvas');img.width=ns;img.height=nn;const ictx=img.getContext('2d');
+  const sand=col('--sand'),ink=col('--ink');
+  ['ground_truth','sealed_macro'].forEach((key,r)=>{
+    const id=ictx.createImageData(ns,nn),q=stripBytes[key][k];
+    for(let i=0;i<ns;i++)for(let j=0;j<nn;j++){const v=q[i*nn+j],o=((nn-1-j)*ns+i)*4;
+      if(v===255){id.data[o]=222;id.data[o+1]=203;id.data[o+2]=160;id.data[o+3]=255;continue}
+      const d=v*0.025-0.5,cc=ramp(d/5);id.data[o]=cc[0];id.data[o+1]=cc[1];id.data[o+2]=cc[2];id.data[o+3]=255}
+    ictx.putImageData(id,0,0);ctx.imageSmoothingEnabled=false;
+    const y0=gap+r*(sh+gap);ctx.drawImage(img,0,y0,cw,sh);
+    ctx.fillStyle=ink;ctx.font='600 14px Overpass, Arial';ctx.fillText(r?'Sealed prediction (538 km)':'Real barrage: Assiut (529 km)',0,y0-8);
+    const sites=r?D.tr.sites.sealed_macro:D.tr.sites.ground_truth;
+    for(const st of sites){if(st.s_km<W.s_km[0]||st.s_km>W.s_km[ns-1])continue;const x=(st.s_km-W.s_km[0])/(W.s_km[ns-1]-W.s_km[0])*cw;ctx.fillStyle=col(r?'--pred':'--water');ctx.fillRect(x-1.5,y0-2,3,sh+4)}
+  });
+  const lab=[W.s_km[0],W.s_km[ns-1]];ctx.fillStyle=col('--muted');ctx.font='13px Overpass, Arial';ctx.fillText(`${lab[0].toFixed(0)} km`,0,ch-2);const t2=`${lab[1].toFixed(0)} km  · flow →`;ctx.fillText(t2,cw-ctx.measureText(t2).width,ch-2);
+}
+function stripKey(){
+  const st=[0,1,2,3,4,5].map(v=>{const c=ramp(v/5);return `<span><i class="sw" style="width:18px;height:12px;background:rgb(${c})"></i>${v} m</span>`}).join('');
+  $('stripkey').innerHTML=st+`<span><i class="sw" style="width:18px;height:12px;background:rgb(222,203,160)"></i>dry land</span>`;
+}
+
+/* ---------------------------------------------------------------- speculation */
+function speculation(){
+  const S=D.site,P=S.posthoc;
+  if(P){
+    const top=P.given_real.sites[0],t1=P.given_tier1.sites[0];
+    $('fcast').innerHTML=[[`${f1(top.chainage_km)} km`,`forecast site, ${top.lat.toFixed(3)}° N, ${top.lon.toFixed(3)}° E`],
+      [`+${Math.round(top.gain_km2)} km²`,`extra gravity command (+${(top.gain_rel*100).toFixed(1)} % on the real set)`],
+      [`${f1(top.nearest_known_km)} km`,'to the nearest existing barrage'],
+      [`+${Math.round(t1.gain_km2)} km²`,'a fifth barrage adds to the sealed tier-1 set']].map(([a,b])=>`<div><div class="big">${a}</div><div class="lab">${b}</div></div>`).join('');
+    $('spec').innerHTML=`<thead><tr><th></th><th class="n">km</th><th>Location</th><th class="n">+ area km²</th><th class="n">to barrage km</th></tr></thead><tbody>`+
+      P.given_real.sites.map((p,i)=>`<tr><td data-l="">${i?'alternative':'<b style="color:var(--sand)">forecast</b>'}</td><td class="n" data-l="Chainage km">${f1(p.chainage_km)}</td><td class="tnum" data-l="Location">${p.lat.toFixed(2)}° N, ${p.lon.toFixed(2)}° E</td><td class="n" data-l="Extra area km²">${Math.round(p.gain_km2)}</td><td class="n" data-l="Nearest barrage km">${f1(p.nearest_known_km)}</td></tr>`).join('')+'</tbody>';
+    $('fcastwhy').textContent=`All three peaks lie in the ${f1(S.gt_main[3].km-S.gt_main[2].km)} km gap between Assiut and the Delta barrage, so the runners-up are alternatives, not additions. The forecast sits where a 300 km canal from Assiut (the pre-registered limit, set from the 267 km Ibrahimiya canal) stops reaching: the gain is the valley above Cairo that no real barrage commands in the model. Under the same objective the real four command ${Math.round(P.given_real.base_area_km2).toLocaleString()} km², the sealed tier-1 four ${Math.round(P.given_tier1.base_area_km2).toLocaleString()} km².`;
+    $('specnote').textContent=`Correction: the sealed file also lists speculative sites at 58, 336 and 854 km. They were scored against the micro-refined set (36.4, 375.4, 539.2, 845.8 km), so 58 and 854 km mostly undo the micro shifts back to the tier-1 sites at 54 and 854 km. They are kept for the record, but they are not independent predictions. Given the tier-1 sites themselves, the best fifth barrage adds only ${Math.round(t1.gain_km2)} km² (${(t1.gain_rel*100).toFixed(1)} %): the model's own set is already saturated.`;
+  }
+  const b=S.branches;
+  $('branchnote').textContent=`Branch barrages failed: the model's Rosetta pick is ${f1(b.rosetta.vs[0].error_km)} km from Idfina and its Damietta pick ${f1(b.damietta.vs[0].error_km)} km from Zifta (p ≈ ${b.rosetta.p_nearest_vs_uniform.toFixed(2)} and ${b.damietta.p_nearest_vs_uniform.toFixed(2)} against random placement). Idfina and Faraskur are salinity barriers near the sea, outside an irrigation-command model.`;
+  $('ksweep').innerHTML=`<thead><tr><th class="n">K</th><th>Sites, km</th><th class="n">Area km²</th></tr></thead><tbody>`+Object.entries(S.k_sweep).map(([k,v])=>`<tr><td class="n">${k}</td><td class="tnum" style="white-space:normal">${v.sites.join(', ')}</td><td class="n">${v.area.toLocaleString()}</td></tr>`).join('')+'</tbody>';
+}
+function drawMarg(){
+  const s=$('marg'),P=D.site.posthoc,W=s.clientWidth,H=s.clientHeight,m={l:46,r:14,t:16,b:34},w=W-m.l-m.r,h=H-m.t-m.b;
+  const R=P?P.given_real.curve:D.site.curves.marginal,T1=P?P.given_tier1.curve:null;
+  const mx=Math.max(...R.gain_km2)*1.15,X=v=>m.l+v/950*w,Y=v=>m.t+h-v/mx*h;
+  let g='';for(const v of axisTicks(0,mx,4))g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  for(const v of axisTicks(0,900,W<520?3:6))g+=`<text x="${X(v)}" y="${H-12}" text-anchor="middle" style="fill:var(--muted)">${v}</text>`;
+  for(const st of D.site.gt_main)if(st.km<940)g+=`<line x1="${X(st.km)}" x2="${X(st.km)}" y1="${m.t}" y2="${m.t+h}" stroke="var(--water)" stroke-dasharray="2 4"/>`;
+  const line=(C,col,wd)=>`<path d="${C.s_km.map((x,i)=>(i?'L':'M')+X(x).toFixed(1)+','+Y(Math.max(0,C.gain_km2[i])).toFixed(1)).join('')}" fill="none" stroke="var(${col})" stroke-width="${wd}"/>`;
+  if(T1)g+=line(T1,'--pred',1.5);
+  g+=line(R,'--sand',2.2);
+  if(P){const p=P.given_real.sites[0];g+=`<circle cx="${X(p.chainage_km)}" cy="${Y(p.gain_km2)}" r="5.5" fill="var(--sand)" stroke="var(--bg)" stroke-width="1.5"/><text x="${X(p.chainage_km)-9}" y="${Y(p.gain_km2)+4}" text-anchor="end" style="font-weight:800">${f1(p.chainage_km)} km</text>`}
+  g+=`<text x="${m.l}" y="${m.t-4}" style="fill:var(--muted)">km²</text><text x="${W-m.r}" y="${H-0}" text-anchor="end" style="fill:var(--muted)">km from Aswan</text>`;
+  s.innerHTML=g;
+}
+
+/* ---------------------------------------------------------------- verification */
+function gates(){
+  const pref=['gpu_full_f64','gpu_full','cpu_quick'],name=pref.find(k=>D.vv[k])||Object.keys(D.vv)[0],V=D.vv[name];
+  const lab=k=>{const v=D.vv[k];return `${v.platform?.gpu||'CPU ('+(v.platform?.machine||'')+')'} · ${v.level} · ${v.precision==='f64'?'float64':'float32'}${k.endsWith('run1')?' · first run, strict G1':''}`};
+  const order=['cpu_quick','gpu_full_run1','gpu_full_f64','gpu_full'].filter(k=>D.vv[k]).concat(Object.keys(D.vv).filter(k=>!['cpu_quick','gpu_full_run1','gpu_full_f64','gpu_full'].includes(k)));
+  $('vvruns').innerHTML=`<thead><tr><th>Run</th><th class="n">Passed</th><th>Failed gates</th><th class="n">Wall s</th></tr></thead><tbody>`+order.map(k=>{const v=D.vv[k],bad=v.rows.filter(r=>r.status==='FAIL').map(r=>r.key.split('_')[0]);return `<tr><td>${esc(lab(k))}</td><td class="n ${bad.length?'fail':'pass'}">${v.passed}/${v.graded}</td><td>${esc(bad.join(', ')||'none')}</td><td class="n">${f1(v.total_s)}</td></tr>`}).join('')+'</tbody>';
+  $('vvstory').textContent=D.vv.gpu_full_run1?`The first T4 run at the full level failed four gates. Lake at rest left |q| ≈ 3e-7 in the Rusanov solvers (fused multiply-adds on the GPU; the CPU gave exactly 0), and the bump and manufactured-solution errors stopped falling at the finest grids: the float32 round-off floor, not the scheme. The Thacker error stalled at 3e-4 m for a different reason, which the float64 run exposed: it stalls there too, because the 1 mm thin-film threshold strands shoreline films. Fixes: the generator now also emits a float64 build of the same kernels for verification; G1 asks for the lake at rest to be kept to round-off (10 ε), the standard well-balanced criterion, instead of exact zero; and the Thacker test uses 1e-5 m film thresholds in float64. Result: float64 on the T4 passes 8/8 (bump order 1.97, Thacker 0.92, manufactured solution 2.00–2.04). Production runs stay float32, where the float32 report keeps its three floor failures on record.`:'';
+  $('vvdev').textContent=`This report: ${V.level} level on ${V.device}${V.platform?.gpu?' ('+V.platform.gpu+')':''} in ${V.precision==='f64'?'float64':'float32'}, Warp ${V.platform?.warp||''}, ${f1(V.total_s)} s in all.`;
+  const F=V.facts,extra={G1_lake_at_rest:`max |q| = ${F.lake_max_q}`,G3_dambreak:`finest L1: Ritter ${F.dambreak_finest.ritter_dry.toExponential(1)}, Stoker ${F.dambreak_finest.stoker_wet.toExponential(1)}`,G4_bump:`order ${F.bump[0].toFixed(2)}; max ΔQ/Q ${(F.bump[1]*100).toFixed(3)} %`,G2_mass_wetdry:`|ΔM|/M = ${F.mass_drift.toExponential(1)}`,G5_thacker:`order ${F.thacker_order.toFixed(2)}`,
+    G6_mms_order:Object.entries(F.mms_orders).map(([k,v])=>`${k}: ${v.toFixed(2)}`).join('; '),G7_normal_depth:`max dev ${(F.normal_dev*100).toFixed(2)} %`,
+    G8_adjoint:`adjoint ${F.adjoint[0].toFixed(4)} vs FD ${F.adjoint[1].toFixed(4)} (${(F.adjoint[2]*100).toFixed(3)} %)`,G9_performance:`${(F.rate/1e6).toFixed(1)} M cell-updates/s at ${F.rate_cells.toLocaleString()} cells`};
+  $('gates').innerHTML=`<thead><tr><th>Gate</th><th>Test</th><th>Criterion</th><th>Measured</th><th>Result</th></tr></thead><tbody>`+V.rows.map(r=>`<tr><td class="tnum">${esc(r.key.split('_')[0])}</td><td>${esc(r.name)}</td><td class="small">${esc(r.criterion)}</td><td class="small">${esc(extra[r.key]||'')}</td><td class="${r.status==='PASS'?'pass':r.status==='FAIL'?'fail':'info'}">${esc(r.status)}</td></tr>`).join('')+'</tbody>';
+  const C=V.conv,cases=[['Dam breaks (Ritter dry, Stoker wet)',C.dambreak,'L1 error of h'],['Manufactured solution (smooth)',C.mms,'L1 error'],['Subcritical flow over a bump',C.bump,'L1 error of h'],['Thacker paraboloid (wet/dry)',C.thacker,'L1 error of h']];
+  $('convs').innerHTML=cases.map((c,i)=>`<div><h3>${esc(c[0])}</h3><div class="fig"><svg id="conv${i}" role="img" aria-label="${esc(c[0])} convergence"></svg></div></div>`).join('');
+  cases.forEach((c,i)=>{const el=$('conv'+i);watch(el,()=>drawConv(el,c[1],c[2]))});
+}
+function drawConv(s,C,ylab){
+  const W=s.clientWidth,H=s.clientHeight,m={l:48,r:12,t:12,b:34},w=W-m.l-m.r,h=H-m.t-m.b;
+  const all=Object.values(C.series).flat().filter(v=>v>0),Ns=C.Ns;
+  const lx0=Math.log10(Ns[0]*0.85),lx1=Math.log10(Ns[Ns.length-1]*1.15),ly0=Math.floor(Math.log10(Math.min(...all))),ly1=Math.ceil(Math.log10(Math.max(...all)*1.7));
+  const X=n=>m.l+(Math.log10(n)-lx0)/(lx1-lx0)*w,Y=v=>m.t+h-(Math.log10(v)-ly0)/(ly1-ly0)*h;
+  let g='';for(let e=ly0;e<=ly1;e++)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(10**e)}" y2="${Y(10**e)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${Y(10**e)+4}" text-anchor="end">1e${e}</text>`;
+  for(const n of Ns)g+=`<text x="${X(n)}" y="${H-14}" text-anchor="middle" style="fill:var(--muted)">${n}</text>`;
+  g+=`<text x="${W-m.r}" y="${H-1}" text-anchor="end" style="fill:var(--muted)">cells across</text>`;
+  const colorFor=k=>k.includes('rusanov')?'--pred':k.includes('hll-1')?'--sand':k.includes(' mc')?'--green':'--water';
+  const dashFor=k=>k.includes('stoker')?'6 4':'';
+  const keys=Object.keys(C.series);
+  keys.forEach(k=>{const v=C.series[k],c=colorFor(k);
+    g+=`<path d="${v.map((e,j)=>(j?'L':'M')+X(Ns[j]).toFixed(1)+','+Y(e).toFixed(1)).join('')}" fill="none" stroke="var(${c})" stroke-width="2" stroke-dasharray="${dashFor(k)}"/>`+v.map((e,j)=>`<circle cx="${X(Ns[j])}" cy="${Y(e)}" r="3" fill="var(${c})"/>`).join('')});
+  const e0=Math.max(...keys.map(k=>C.series[k][0]))*1.6;
+  for(const [p,lab] of [[1,'1st order'],[2,'2nd order']]){const n1=Ns[Ns.length-1];const e1=e0*(Ns[0]/n1)**p;g+=`<line x1="${X(Ns[0])}" y1="${Y(e0)}" x2="${X(n1)}" y2="${Y(e1)}" stroke="var(--muted)" stroke-dasharray="2 4"/><text x="${(X(Ns[0])+X(n1))/2+6}" y="${(Y(e0)+Y(e1))/2-6}" style="fill:var(--muted)">${lab}</text>`}
+  s.innerHTML=g;
+  const keyEl=s.parentElement.nextElementSibling?.classList.contains('key')?s.parentElement.nextElementSibling:null;
+  const html=keys.map(k=>`<span><i class="sw" style="background:var(${colorFor(k)})"></i>${esc(k.replace('_dry',' dry').replace('_wet',' wet'))}${dashFor(k)?' (dashed)':''}</span>`).join('');
+  if(keyEl)keyEl.innerHTML=html;else s.parentElement.insertAdjacentHTML('afterend',`<div class="key">${html}</div>`);
+}
+let fS=0,tmS=null,fT=0,tmT=null;
+function drawStoker(){
+  const s=$('stoker'),A=D.stoker;if(!A)return;const W=s.clientWidth,H=s.clientHeight,m={l:40,r:12,t:12,b:30},w=W-m.l-m.r,h=H-m.t-m.b;
+  const X=v=>m.l+v*w,Y=v=>m.t+h-v/1.1*h,line=(a,c,wd,da)=>`<path d="${a.map((v,i)=>(i?'L':'M')+X(A.x[i]).toFixed(1)+','+Y(v).toFixed(1)).join('')}" fill="none" stroke="var(${c})" stroke-width="${wd}" ${da?'stroke-dasharray="5 4"':''}/>`;
+  let g='';for(const v of [0,0.25,0.5,0.75,1])g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  g+=line(A.exact[fS],'--ink',3)+line(A.rusanov_o1[fS],'--pred',2,true)+line(A.hll_o2[fS],'--water',2);
+  g+=`<text x="${W-m.r}" y="${H-6}" text-anchor="end" style="fill:var(--muted)">x (m) · depth h (m)</text>`;
+  s.innerHTML=g;$('tS').textContent=`t = ${A.t[fS].toFixed(3)} s`;
+}
+function drawThacker(){
+  const c=$('thacker'),A=D.thacker;if(!A)return;const N=A.N,dpr=devicePixelRatio||1,cw=c.clientWidth,ch=c.clientHeight;c.width=cw*dpr;c.height=ch*dpr;
+  const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,cw,ch);
+  const side=Math.min(cw,ch-24),x0=(cw-side)/2;
+  const hb=Uint8Array.from(atob(A.h_u8_b64[fT]),ch=>ch.charCodeAt(0)),wb=Uint8Array.from(atob(A.wet_exact_b64[fT]),ch=>ch.charCodeAt(0));
+  const img=document.createElement('canvas');img.width=N;img.height=N;const ictx=img.getContext('2d'),id=ictx.createImageData(N,N);
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){const v=hb[i*N+j],o=((N-1-j)*N+i)*4;if(v===0){id.data[o]=222;id.data[o+1]=203;id.data[o+2]=160}else{const cc=ramp(v/255);id.data[o]=cc[0];id.data[o+1]=cc[1];id.data[o+2]=cc[2]}id.data[o+3]=255}
+  ictx.putImageData(id,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(img,x0,0,side,side);
+  ctx.fillStyle=col('--pred');const cs=side/N;
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){const w0=wb[i*N+j];if(!w0)continue;const nb=(i>0&&wb[(i-1)*N+j])&&(i<N-1&&wb[(i+1)*N+j])&&(j>0&&wb[i*N+j-1])&&(j<N-1&&wb[i*N+j+1]);if(!nb)ctx.fillRect(x0+i*cs,(N-1-j)*cs,Math.max(1.5,cs),Math.max(1.5,cs))}
+  ctx.fillStyle=col('--muted');ctx.font='13px Overpass, Arial';ctx.fillText(`L1 error ${A.L1[fT].toExponential(2)} m · mass drift ${A.mass_rel[fT].toExponential(1)}`,x0,ch-6);
+  $('tT').textContent=`t = ${A.t[fT].toFixed(2)} s of period ${A.period_s.toFixed(2)} s`;
+}
+function player(btn,get,set,n,draw,ms){let tm=null;btn.onclick=()=>{if(tm){clearInterval(tm);tm=null;btn.textContent='Play';btn.setAttribute('aria-pressed','false');return}btn.textContent='Pause';btn.setAttribute('aria-pressed','true');tm=setInterval(()=>{set((get()+1)%n());draw()},reduce?500:ms)}}
+
+/* ---------------------------------------------------------------- real-terrain checks */
+function terrain(){
+  const G=D.checks.gci;if(!G){$('gci').innerHTML='<tbody><tr><td>Convergence study not run yet.</td></tr></tbody>';return}
+  $('gci').innerHTML=`<thead><tr><th>Run</th><th class="n">Grid m</th><th class="n">Cells</th><th>Steady</th><th class="n">Sim. hours</th><th class="n">Pool 2-D m</th><th class="n">Pool 1-D m</th><th class="n">Backwater km</th><th class="n">In − out</th><th class="n">Face ripple</th><th class="n">2-D − 1-D mean m</th><th class="n">Mass closure</th></tr></thead><tbody>`+
+   [...G.grids.map(r=>['CPU',r]),...((D.checks.gci_gpu||{}).grids||[]).map(r=>['T4',r])].map(([dev,r])=>`<tr><td>${dev}</td><td class="n">${r.ds.toFixed(0)}</td><td class="n">${r.cells.toLocaleString()}</td><td>${r.steady?'yes':'<b class="fail">no</b>'}</td><td class="n">${r.hours.toFixed(0)}</td><td class="n">${f2(r.pool_m)}</td><td class="n">${f2(r.pool_1d_m)}</td><td class="n">${f1(r.backwater_km)}</td><td class="n">${(Math.max(...r.balance_rel)*100).toFixed(2)} %</td><td class="n">${(Math.max(...r.face_ripple_rel)*100).toFixed(1)} %</td><td class="n">${r.mean_2d_minus_1d_m.map(f2).join(' / ')}</td><td class="n">${Math.max(...r.mass_closure_rel).toExponential(1)}</td></tr>`).join('')+'</tbody>';
+  const gp=G.gci_pool,gb=G.gci_backwater;
+  $('gcitext').innerHTML=`<p><b>Pool level:</b> ${esc(gp.kind)}${gp.p!=null?`, observed order ${gp.p.toFixed(2)}`:''}; GCI on the fine grid ${gp.gci_fine_abs!=null?(gp.gci_fine_abs*100).toFixed(1)+' cm':((gp.gci_fine_rel*100).toFixed(2)+' %')}${gp.f_extrapolated!=null?`, extrapolated ${gp.f_extrapolated.toFixed(2)} m`:''}. <b>Backwater length:</b> ${esc(gb.kind)}${gb.p!=null?`, observed order ${gb.p.toFixed(2)}`:''}; GCI ${(gb.gci_fine_rel*100).toFixed(1)} %. Pool levels are set by the critical crest, so they converge fast; the backwater tail depends on how well a 2–9 cell wide channel is resolved, which is why the GPU notebook repeats this down to 53 m.</p>`+(D.checks.gci_gpu?(()=>{const q=D.checks.gci_gpu.gci_pool,b=D.checks.gci_gpu.gci_backwater;return `<p><b>T4, 106 / 75 / 53 m:</b> pool ${q.f_coarse.toFixed(3)} → ${q.f_medium.toFixed(3)} → ${q.f_fine.toFixed(3)} m, observed order ${q.p.toFixed(2)}, GCI ±${(q.gci_fine_abs*1000).toFixed(1)} mm. Backwater ${b.f_coarse.toFixed(1)} → ${b.f_medium.toFixed(1)} → ${b.f_fine.toFixed(1)} km: ${esc(b.kind)}. The pool level converges to millimetres. The backwater tail still shrinks as the channel gets more cells across, so it is not grid-converged. No grid meets the strict steady criterion: levels move less than 1 mm per 6 h, but inflow and outflow still differ by 1–5 %. The CPU and T4 106 m pools differ by 6 cm because the runs reach that grid by different paths. That gap is a measure of how far from steady the runs still are.</p>`})():'');
+  const s=$('gcifig');watch(s,()=>{
+    const W=s.clientWidth,H=s.clientHeight,m={l:46,r:14,t:14,b:34},w=W-m.l-m.r,h=H-m.t-m.b;
+    const fine=G.grids[G.grids.length-1],sk=fine.s_km,all=[...fine.level_2d[1],...fine.level_1d[1],...fine.level_2d[0]].filter(Number.isFinite);
+    const y0=Math.floor(Math.min(...all)),y1=Math.ceil(Math.max(...all)),X=v=>m.l+(v-sk[0])/(sk[sk.length-1]-sk[0])*w,Y=v=>m.t+h-(v-y0)/(y1-y0)*h;
+    let g='';for(const v of axisTicks(y0,y1,5))g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+    for(const v of axisTicks(sk[0],sk[sk.length-1],W<520?3:6))g+=`<text x="${X(v)}" y="${H-14}" text-anchor="middle" style="fill:var(--muted)">${v}</text>`;
+    const ln=(s2,a,c,wd,da)=>`<path d="${a.map((v,i)=>Number.isFinite(v)?`${i&&Number.isFinite(a[i-1])?'L':'M'}${X(s2[i]).toFixed(1)},${Y(v).toFixed(1)}`:'').join('')}" fill="none" stroke="var(${c})" stroke-width="${wd}" ${da?'stroke-dasharray="6 4"':''}/>`;
+    G.grids.forEach((r,i)=>{if(i<G.grids.length-1)g+=ln(r.s_km,r.level_2d[1],'--muted',1)});
+    g+=ln(sk,fine.level_1d[0],'--ink',1.5,true)+ln(sk,fine.level_2d[0],'--ink',2)+ln(sk,fine.level_1d[1],'--water',1.5,true)+ln(sk,fine.level_2d[1],'--water',2.5);
+    g+=`<text x="${W-m.r}" y="${H-1}" text-anchor="end" style="fill:var(--muted)">km from Aswan · level m</text>`;
+    s.innerHTML=g});
+  $('gcifig').parentElement.insertAdjacentHTML('afterend',`<div class="key"><span><i class="sw" style="background:var(--water)"></i>With Assiut barrage, 2-D finest grid</span><span><i class="sw" style="background:var(--ink)"></i>Natural river, 2-D</span><span>dashed: 1-D standard step</span><span><i class="sw" style="background:var(--muted)"></i>coarser grids</span></div>`);
+}
+function corrections(){
+  const A=D.checks.audit;
+  if(A){const u=A.nulls.any_water_cell,c=A.nulls.any_scored_cell;
+    $('audit').innerHTML=`<thead><tr><th>Chance event</th><th class="n">Any river cell</th><th class="n">Any scored cell</th></tr></thead><tbody>
+     <tr><td>One random pick within ${A.claim_km[0].toFixed(2)} km of a barrage</td><td class="n">${(u.p_one_random_pick_within_claim*100).toFixed(1)} %</td><td class="n">${(c.p_one_random_pick_within_claim*100).toFixed(1)} %</td></tr>
+     <tr><td>Best of three random picks that close</td><td class="n">${(u.p_best_of_3_within_claim*100).toFixed(1)} %</td><td class="n">${(c.p_best_of_3_within_claim*100).toFixed(1)} %</td></tr>
+     <tr><td>Two picks matching both barrages as claimed</td><td class="n">${(u.p_two_picks_match_both_barrages*100).toFixed(2)} %</td><td class="n">${(c.p_two_picks_match_both_barrages*100).toFixed(2)} %</td></tr></tbody>`;
+    $('auditverdict').textContent=`The box was drawn around the bifurcation with both barrages ${A.barrage_distance_to_domain_north_edge_km.toFixed(1)} km from its edge, so the domain itself was chosen knowing the answer. The joint match is unlikely by chance, but it shows that the score finds the bifurcation neck, where barrages are put by design, not that it discovers unknown sites. Here the whole 932 km river is searched and the seal comes first.`}
+  const v=D.site.variants;
+  const L=[`Esna is missed by ${f1(v.macro_only.pairs[0].error_km)} km: the objective puts the first barrage at the head of the Kom Ombo plain, the first wide valley floor below Aswan.`,
+    `The Delta barrage is predicted ${f1(v.macro_only.pairs[3].error_km)} km upstream. The model has no term for controlling the bifurcation, which is the real reason for the Delta barrages.`,
+    `Micro refinement (width, single thread, straightness, bank floodplain) made the blind result worse: ${f1(v.full.mean_km)} km against ${f1(v.macro_only.mean_km)} km. It is reported, not dropped.`,
+    `Against regularly spaced sites with random phase the tier-1 model gives p = ${fp(v.macro_only.p_regular)}: suggestive, not significant at 5 %. Four sites is a small sample.`,
+    `The 2-D river runs on a straightened, channel-fitted grid and neglects the curvature metric factor (1 − κn). On wet cells |κn| has a 99th percentile of 0.46 and reaches about 1.3 at a few sharp bends, so local levels there are approximate. The bed is synthetic (floodplain profile minus 6 m, 3 m channel) because the DEM stores a water surface, not a bed.`,
+    `At 150 m the channel is 2–9 cells wide. 2-D levels sit above the 1-D backwater and need days to settle; the GPU notebook runs 75 m and finer.`];
+  $('limits').innerHTML=L.map(t=>`<li style="margin-bottom:8px">${esc(t)}</li>`).join('');
+}
+
+/* ---------------------------------------------------------------- boot */
+async function boot(){
+  try{
+    D.site=await getJSON('site.json');D.vv=await getJSON('vv.json');D.checks=await getJSON('checks.json');
+    figures();scorecard();speculation();gates();corrections();terrain();
+    watch($('map'),drawMap);watch($('null'),drawNull);watch($('marg'),drawMarg);
+    try{D.tr=await getJSON('transient.json')}catch(e){D.tr=null}
+    if(D.tr){$('q-low').textContent=`${D.tr.Q} m³/s`;if(D.tr.rise.gt_plus_speculative)$('herokey').insertAdjacentHTML('beforeend',`<span><i class="sw" style="background:var(--sand)"></i>Real barrages + forecast fifth (dashed)</span>`);const sl=$('tslider');sl.max=D.tr.t_h.length-1;sl.oninput=()=>setFrame(+sl.value);$('play').onclick=togglePlay;
+      try{D.strips=await getJSON('strips.json');const sel=$('winsel');sel.innerHTML=Object.keys(D.strips.windows).map(k=>`<option value="${esc(k)}">${esc(k.replace('_',' ').replace(/\b\w/g,c=>c.toUpperCase()))} reach</option>`).join('');
+        sel.value=D.strips.windows.assiut?'assiut':sel.options[0].value;decodeWin(sel.value);sel.onchange=()=>{decodeWin(sel.value);drawStrip()};stripKey();watch($('strip'),drawStrip)}catch(e){D.strips=null}
+      setFrame(D.tr.t_h.length-1);watch($('hero'),drawHero);corrections();poolTable();}
+    D.stoker=await getJSON('stoker.json');watch($('stoker'),drawStoker);player($('playS'),()=>fS,v=>{fS=v},()=>D.stoker.t.length,drawStoker,120);
+    D.thacker=await getJSON('thacker.json');fT=D.thacker.t.length-1;watch($('thacker'),drawThacker);player($('playT'),()=>fT,v=>{fT=v},()=>D.thacker.t.length,drawThacker,120);
+    $('loading').textContent='';
+  }catch(e){$('loading').textContent='Could not load results: '+e.message}
+}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('cmds').textContent);$('copied').textContent='Copied.'}catch(e){$('copied').textContent='Copy blocked here; select the text instead.'}};
+boot();
+}
+</script>
+</body>
+</html>

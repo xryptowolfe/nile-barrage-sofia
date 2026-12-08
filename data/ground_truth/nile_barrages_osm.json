@@ -1,0 +1,34 @@
+{
+  "_about": "Held-out ground truth. Read ONLY by sofia_nile/blind.py after predictions are sealed. Source: OpenStreetMap via Overpass API (maps.mail.ru mirror), snapshot 2026-12-08. Coordinates are way centroids (lat, lon).",
+  "_license": "OpenStreetMap contributors, ODbL 1.0",
+  "main_stem": [
+    {"site": "Esna", "built": "1908; new 1994", "purpose": "irrigation head (Asfun/Kelabiya canals)",
+     "structures": [
+       {"osm": "way/770420728", "name": "Isna Barrage (old)", "lat": 25.3178, "lon": 32.5509},
+       {"osm": "way/506144904", "name": "New Esna", "lat": 25.3170, "lon": 32.5558}]},
+    {"site": "Nag Hammadi", "built": "1930; new 2008", "purpose": "irrigation head (Fuarah / east-bank canals)",
+     "structures": [
+       {"osm": "node/4831765521", "name": "New Nag Hammadi Barrage", "lat": 26.1537, "lon": 32.1465},
+       {"osm": "way/776760678", "name": "unnamed dam (old barrage, ~3 km upstream of new)", "lat": 26.1364, "lon": 32.1690}]},
+    {"site": "Assiut", "built": "1902; new 2018", "purpose": "irrigation head (Ibrahimiya canal, Bahr Yusuf)",
+     "structures": [
+       {"osm": "way/29703147", "name": "Asyut Barrage (old)", "lat": 27.2022, "lon": 31.1891},
+       {"osm": "way/601415713", "name": "New Asyut Barrage", "lat": 27.2062, "lon": 31.1884}]},
+    {"site": "Delta (Mohamed Ali)", "built": "1861; rebuilt 1939", "purpose": "irrigation head of the Delta (Rayahs)",
+     "structures": [
+       {"osm": "way/29699968", "name": "Mohamed Ali barrage, Rosetta branch", "lat": 30.1845, "lon": 31.1167},
+       {"osm": "way/703659993", "name": "Mohamed Ali barrage, Damietta branch", "lat": 30.1955, "lon": 31.1279}]}
+  ],
+  "branches": [
+    {"site": "Zifta", "branch": "Damietta", "built": "1903", "purpose": "irrigation head (mid-Delta)",
+     "structures": [{"osm": "way/94062642", "name": "Qanater Zefta", "lat": 30.7436, "lon": 31.2404}]},
+    {"site": "Idfina", "branch": "Rosetta", "built": "1951", "purpose": "salinity / tail regulation",
+     "structures": [{"osm": "way/89690389", "name": "Idfina Weir", "lat": 31.3058, "lon": 30.5191}]},
+    {"site": "Damietta (Faraskur)", "branch": "Damietta", "built": "1989", "purpose": "salinity / tail regulation",
+     "structures": [{"osm": "way/506144902", "name": "Damietta Barrage", "lat": 31.3949, "lon": 31.7695}]}
+  ],
+  "excluded_upstream_dams": [
+    {"osm": "way/275797974", "name": "Aswan Low Dam", "lat": 24.0325, "lon": 32.8720},
+    {"osm": "way/5047035", "name": "Aswan High Dam", "lat": 23.9704, "lon": 32.8768}
+  ]
+}

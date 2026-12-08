@@ -1,0 +1,15 @@
+name: verification
+on: [push, pull_request]
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[test]"
+      - name: Fast verification gates (CPU Warp)
+        run: pytest -q
+      - name: Blind-test seal still matches the predictions
+        run: python -c "from sofia_nile import blind; print(blind.verify_seal('results/siting/predictions.json','results/siting/SEAL.json'))"

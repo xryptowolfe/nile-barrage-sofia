@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+data_cache/
+sofia_nile/generated/*.py
+!sofia_nile/generated/.gitkeep
+results/**/*_state.npz
+results/**/*_strip.npz
+*.log
+.DS_Store
+.ipynb_checkpoints/
+results/reach/transient_*.json

@@ -1,0 +1,6 @@
+{
+  "predictions_file": "predictions.json",
+  "sha256": "c85f0dfcf5f88c2dd4a7e68166f653feb9e3986054a2dec433f0d314f2925b3a",
+  "sealed_utc": "2026-12-08T08:43:36+00:00",
+  "note": "ground truth was not read by any code that produced the predictions"
+}

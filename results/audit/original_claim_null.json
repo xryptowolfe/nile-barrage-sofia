@@ -1,0 +1,28 @@
+{
+ "claim_km": [
+  1.2166289172857627,
+  0.6940436229525728
+ ],
+ "domain_km": [
+  19.22880926870254,
+  24.46038725490223
+ ],
+ "barrage_distance_to_domain_north_edge_km": 4.4528000000003,
+ "nulls": {
+  "any_water_cell": {
+   "cells": 6161,
+   "p_one_random_pick_within_claim": 0.11765,
+   "p_best_of_3_within_claim": 0.3126,
+   "p_two_picks_match_both_barrages": 0.003305,
+   "median_distance_km": 7.558194565396013
+  },
+  "any_scored_cell": {
+   "cells": 3021,
+   "p_one_random_pick_within_claim": 0.06404,
+   "p_best_of_3_within_claim": 0.179815,
+   "p_two_picks_match_both_barrages": 0.000995,
+   "median_distance_km": 9.664055291386815
+  }
+ },
+ "verdict": "The box was drawn around the bifurcation with the barrages ~4 km from its north edge, so a random river cell is often close. One pick within 1.22 km happens ~12% of the time by chance; the joint two-barrage match is rarer (see p_two_picks_match_both_barrages) but the domain choice itself was not blind, so neither number is a clean blind-test p-value."
+}

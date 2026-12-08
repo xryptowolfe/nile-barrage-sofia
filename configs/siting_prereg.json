@@ -1,0 +1,41 @@
+{
+  "_about": "Pre-registered parameters of the blind barrage-siting model. Fixed from engineering literature BEFORE predictions are sealed; never tuned against the held-out ground truth.",
+  "head_m": 4.0,
+  "_head_m": "design head raised by a Nile barrage (Esna/Assiut/Delta designs are 3-4.5 m)",
+  "low_water_below_floodplain_m": 6.0,
+  "_low_water_below_floodplain_m": "pre-Aswan-High-Dam low stage sits ~5-7 m below the natural floodplain (flood amplitude 6-8 m, plain flooded ~1-2 m)",
+  "canal_slope_m_per_km": 0.05,
+  "_canal_slope_m_per_km": "typical bed slope of large Egyptian main canals (5-10 cm/km); lower end because barrage feeders are the largest canals",
+  "canal_max_length_km": 300.0,
+  "_canal_max_length_km": "Ibrahimiya canal ~267 km is the longest feeder",
+  "valley_max_rel_height_m": 10.0,
+  "valley_max_distance_km": 30.0,
+  "floodplain_band_m": [
+    300.0,
+    3000.0
+  ],
+  "floodplain_percentile": 25,
+  "floodplain_max_slope": 0.02,
+  "_floodplain_max_slope": "floodplain pixels must be flat (<2% at 90 m) and connected to the river through flat land",
+  "profile_bin_km": 2.0,
+  "profile_smooth_km": 20.0,
+  "candidate_start_km": 10.0,
+  "n_sites_main_stem": 4,
+  "_n_sites_main_stem": "number of irrigation barrages on the single-thread Nile below Aswan (count only, not locations)",
+  "micro_window_km": 25.0,
+  "micro_macro_tolerance": 0.05,
+  "micro_features": [
+    "width",
+    "threads",
+    "sinuosity",
+    "bank_floodplain"
+  ],
+  "tolerances_km": [
+    2.0,
+    5.0,
+    10.0,
+    25.0
+  ],
+  "null_draws": 100000,
+  "seed": 20261208
+}

@@ -1,0 +1,243 @@
+{
+  "model": "gravity-command DP (tier 1) + local hydraulic refinement (tier 2)",
+  "config_sha256": "f0dd12ad13b5824e8125c8bf2b854f1775c91aa3fdc8c7ad7758e38e17f5cd7f",
+  "corridor_sha256": "20285fb9e965dcfdb2d06fad5ffe5743fc58e4383dbcdabae94b99a3bff75f6c",
+  "K": 4,
+  "main_stem_km": 932.2,
+  "predictions": {
+    "full": [
+      {
+        "macro_chainage_km": 54.0,
+        "chainage_km": 36.4,
+        "station": 182,
+        "micro_score": 0.719,
+        "width_m": 720.0,
+        "threads": 1.0,
+        "sinuosity": 1.0074830113108044,
+        "bank_floodplain": 0.9523809523809523,
+        "lon": 32.91118,
+        "lat": 24.41895
+      },
+      {
+        "macro_chainage_km": 354.0,
+        "chainage_km": 375.4,
+        "station": 1877,
+        "micro_score": 0.778,
+        "width_m": 405.0,
+        "threads": 1.0,
+        "sinuosity": 1.0032437294398837,
+        "bank_floodplain": 0.9841269841269841,
+        "lon": 32.00914,
+        "lat": 26.24513
+      },
+      {
+        "macro_chainage_km": 538.0,
+        "chainage_km": 539.2,
+        "station": 2696,
+        "micro_score": 0.821,
+        "width_m": 360.0,
+        "threads": 1.0,
+        "sinuosity": 1.0383869319968628,
+        "bank_floodplain": 1.0,
+        "lon": 31.11715,
+        "lat": 27.23302
+      },
+      {
+        "macro_chainage_km": 854.0,
+        "chainage_km": 845.8,
+        "station": 4229,
+        "micro_score": 0.7730125523012552,
+        "width_m": 450.0,
+        "threads": 1.0,
+        "sinuosity": 1.0115008193837398,
+        "bank_floodplain": 0.9682539682539683,
+        "lon": 31.25737,
+        "lat": 29.51314
+      }
+    ],
+    "macro_only": [
+      {
+        "chainage_km": 54.0,
+        "lon": 32.89185,
+        "lat": 24.53851
+      },
+      {
+        "chainage_km": 354.0,
+        "lon": 32.13848,
+        "lat": 26.1853
+      },
+      {
+        "chainage_km": 538.0,
+        "lon": 31.11708,
+        "lat": 27.22223
+      },
+      {
+        "chainage_km": 854.0,
+        "lon": 31.27229,
+        "lat": 29.57916
+      }
+    ],
+    "micro_only": [
+      {
+        "chainage_km": 107.6,
+        "lon": 32.88533,
+        "lat": 24.99795
+      },
+      {
+        "chainage_km": 236.4,
+        "lon": 32.76016,
+        "lat": 25.83788
+      },
+      {
+        "chainage_km": 375.4,
+        "lon": 32.00914,
+        "lat": 26.24513
+      },
+      {
+        "chainage_km": 822.8,
+        "lon": 31.21667,
+        "lat": 29.32511
+      }
+    ],
+    "equal_spacing": [
+      {
+        "chainage_km": 125.275,
+        "lon": 32.78251,
+        "lat": 25.1151
+      },
+      {
+        "chainage_km": 355.825,
+        "lon": 32.12649,
+        "lat": 26.19736
+      },
+      {
+        "chainage_km": 586.375,
+        "lon": 30.85877,
+        "lat": 27.48703
+      },
+      {
+        "chainage_km": 816.925,
+        "lon": 31.22134,
+        "lat": 29.27314
+      }
+    ]
+  },
+  "commanded_area_km2": {
+    "full": 21183.1524,
+    "macro_only": 21795.5124
+  },
+  "K_sweep": {
+    "1": {
+      "sites_km": [
+        854.0
+      ],
+      "area_km2": 13970.126699999999
+    },
+    "2": {
+      "sites_km": [
+        538.0,
+        854.0
+      ],
+      "area_km2": 18745.0929
+    },
+    "3": {
+      "sites_km": [
+        232.0,
+        538.0,
+        854.0
+      ],
+      "area_km2": 20746.7082
+    },
+    "4": {
+      "sites_km": [
+        54.0,
+        354.0,
+        538.0,
+        854.0
+      ],
+      "area_km2": 21795.5124
+    },
+    "5": {
+      "sites_km": [
+        28.0,
+        54.0,
+        354.0,
+        538.0,
+        854.0
+      ],
+      "area_km2": 21817.5363
+    },
+    "6": {
+      "sites_km": [
+        28.0,
+        54.0,
+        354.0,
+        538.0,
+        838.0,
+        854.0
+      ],
+      "area_km2": 21821.8536
+    },
+    "7": {
+      "sites_km": [
+        10.0,
+        30.0,
+        54.0,
+        354.0,
+        538.0,
+        838.0,
+        854.0
+      ],
+      "area_km2": 21824.899199999996
+    },
+    "8": {
+      "sites_km": [
+        10.0,
+        30.0,
+        50.0,
+        54.0,
+        354.0,
+        538.0,
+        838.0,
+        854.0
+      ],
+      "area_km2": 21825.344699999998
+    }
+  },
+  "speculative": {
+    "next_main_stem_sites": [
+      {
+        "chainage_km": 58.0,
+        "lon": 32.90218,
+        "lat": 24.57279,
+        "marginal_gain_km2": 240.21359999999913
+      },
+      {
+        "chainage_km": 336.0,
+        "lon": 32.24949,
+        "lat": 26.07146,
+        "marginal_gain_km2": 19.504799999998795
+      },
+      {
+        "chainage_km": 854.0,
+        "lon": 31.27229,
+        "lat": 29.57916,
+        "marginal_gain_km2": 150.0767999999989
+      }
+    ],
+    "branch_barrages": {
+      "rosetta": {
+        "branch_chainage_km": 26.0,
+        "gain_km2": 79.8093,
+        "lon": 30.946698105274344,
+        "lat": 30.242360151900222
+      },
+      "damietta": {
+        "branch_chainage_km": 14.0,
+        "gain_km2": 179.6499,
+        "lon": 31.107616182420745,
+        "lat": 30.308583590813907
+      }
+    }
+  }
+}

@@ -1,0 +1,652 @@
+{
+  "seal": {
+    "predictions_file": "predictions.json",
+    "sha256": "c85f0dfcf5f88c2dd4a7e68166f653feb9e3986054a2dec433f0d314f2925b3a",
+    "sealed_utc": "2026-12-08T08:43:36+00:00",
+    "note": "ground truth was not read by any code that produced the predictions"
+  },
+  "ground_truth_sha256": "01c9bcbf661fc50d4a67e5fef195b9a2a8befef046eae398b42fa55f90b6f16a",
+  "ground_truth_main_stem": [
+    {
+      "site": "Esna",
+      "chainage_km": 158.4,
+      "structures_km": [
+        158.4,
+        158.4
+      ],
+      "line": "main",
+      "offset_from_centreline_m": 917.0114987753581
+    },
+    {
+      "site": "Nag Hammadi",
+      "chainage_km": 348.6,
+      "structures_km": [
+        350.2,
+        347.0
+      ],
+      "line": "main",
+      "offset_from_centreline_m": 440.6188548977438
+    },
+    {
+      "site": "Assiut",
+      "chainage_km": 529.4000000000001,
+      "structures_km": [
+        529.2,
+        529.6
+      ],
+      "line": "main",
+      "offset_from_centreline_m": 209.23287810306965
+    },
+    {
+      "site": "Delta (Mohamed Ali)",
+      "chainage_km": 935.3,
+      "structures_km": [
+        937.4,
+        933.2
+      ],
+      "line": "rosetta",
+      "offset_from_centreline_m": 787.071680301447
+    }
+  ],
+  "ground_truth_branches": [
+    {
+      "site": "Zifta",
+      "chainage_km": 1022.4,
+      "structures_km": [
+        1022.4
+      ],
+      "line": "damietta",
+      "offset_from_centreline_m": 23.52534750186562
+    },
+    {
+      "site": "Idfina",
+      "chainage_km": 1128.8,
+      "structures_km": [
+        1128.8
+      ],
+      "line": "rosetta",
+      "offset_from_centreline_m": 151.3907250223468
+    },
+    {
+      "site": "Damietta (Faraskur)",
+      "chainage_km": 1148.2,
+      "structures_km": [
+        1148.2
+      ],
+      "line": "damietta",
+      "offset_from_centreline_m": 234.13731617748653
+    }
+  ],
+  "null_models": {
+    "uniform": {
+      "mean_error_median_km": 143.468321496018,
+      "mean_error_p05_km": 66.33492655271287
+    },
+    "regular_spacing": {
+      "mean_error_median_km": 78.37137781434473,
+      "mean_error_p05_km": 45.2592836477341
+    },
+    "draws": 100000
+  },
+  "null_hist": {
+    "uniform": [
+      0,
+      2,
+      8,
+      21,
+      70,
+      101,
+      169,
+      298,
+      454,
+      596,
+      785,
+      940,
+      1218,
+      1399,
+      1685,
+      1840,
+      2073,
+      2321,
+      2518,
+      2827,
+      3005,
+      3309,
+      3426,
+      3645,
+      3753,
+      3798,
+      3710,
+      3594,
+      3482,
+      3288,
+      3196,
+      3006,
+      2874,
+      2717,
+      2526,
+      2414,
+      2271,
+      2113,
+      2013,
+      1857,
+      1680,
+      1600,
+      1451,
+      1406,
+      1293,
+      1179,
+      1025,
+      990,
+      902,
+      829,
+      746,
+      746,
+      621,
+      612,
+      546,
+      505,
+      472,
+      442,
+      369,
+      389
+    ],
+    "regular_spacing": [
+      0,
+      0,
+      6,
+      28,
+      80,
+      287,
+      644,
+      1371,
+      2408,
+      3740,
+      5143,
+      6660,
+      7561,
+      8188,
+      8390,
+      8065,
+      7301,
+      6888,
+      5873,
+      4998,
+      4424,
+      3646,
+      3271,
+      2711,
+      2206,
+      1824,
+      1394,
+      1011,
+      791,
+      480,
+      310,
+      164,
+      81,
+      30,
+      22,
+      3,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "range_km": [
+      0,
+      300
+    ]
+  },
+  "variants": {
+    "full": {
+      "per_site_error_km": [
+        122.0,
+        26.799999999999955,
+        9.799999999999955,
+        89.5
+      ],
+      "assignment": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "mean_abs_error_km": 62.02499999999998,
+      "median_abs_error_km": 58.14999999999998,
+      "hits": {
+        "2.0": 0,
+        "5.0": 0,
+        "10.0": 1,
+        "25.0": 1
+      },
+      "p_vs_uniform": {
+        "p_mean_error": 0.03935960640393596,
+        "p_hits@2.0km": 1.0,
+        "p_hits@5.0km": 1.0,
+        "p_hits@10.0km": 0.1751282487175128,
+        "p_hits@25.0km": 0.40649593504064957
+      },
+      "p_vs_regular_spacing": {
+        "p_mean_error": 0.23358766412335877,
+        "p_hits@2.0km": 1.0,
+        "p_hits@5.0km": 1.0,
+        "p_hits@10.0km": 0.3065569344306557,
+        "p_hits@25.0km": 0.6040039599604003
+      },
+      "pairs": [
+        {
+          "gt": "Esna",
+          "gt_km": 158.4,
+          "pred_km": 36.4,
+          "error_km": 122.0
+        },
+        {
+          "gt": "Nag Hammadi",
+          "gt_km": 348.6,
+          "pred_km": 375.4,
+          "error_km": 26.8
+        },
+        {
+          "gt": "Assiut",
+          "gt_km": 529.4,
+          "pred_km": 539.2,
+          "error_km": 9.8
+        },
+        {
+          "gt": "Delta (Mohamed Ali)",
+          "gt_km": 935.3,
+          "pred_km": 845.8,
+          "error_km": 89.5
+        }
+      ]
+    },
+    "macro_only": {
+      "per_site_error_km": [
+        104.4,
+        5.399999999999977,
+        8.599999999999909,
+        81.29999999999995
+      ],
+      "assignment": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "mean_abs_error_km": 49.92499999999996,
+      "median_abs_error_km": 44.94999999999993,
+      "hits": {
+        "2.0": 0,
+        "5.0": 0,
+        "10.0": 2,
+        "25.0": 2
+      },
+      "p_vs_uniform": {
+        "p_mean_error": 0.017099829001709983,
+        "p_hits@2.0km": 1.0,
+        "p_hits@5.0km": 1.0,
+        "p_hits@10.0km": 0.01102988970110299,
+        "p_hits@25.0km": 0.06700932990670093
+      },
+      "p_vs_regular_spacing": {
+        "p_mean_error": 0.08497915020849792,
+        "p_hits@2.0km": 1.0,
+        "p_hits@5.0km": 1.0,
+        "p_hits@10.0km": 0.025549744502554976,
+        "p_hits@25.0km": 0.13936860631393685
+      },
+      "pairs": [
+        {
+          "gt": "Esna",
+          "gt_km": 158.4,
+          "pred_km": 54.0,
+          "error_km": 104.4
+        },
+        {
+          "gt": "Nag Hammadi",
+          "gt_km": 348.6,
+          "pred_km": 354.0,
+          "error_km": 5.4
+        },
+        {
+          "gt": "Assiut",
+          "gt_km": 529.4,
+          "pred_km": 538.0,
+          "error_km": 8.6
+        },
+        {
+          "gt": "Delta (Mohamed Ali)",
+          "gt_km": 935.3,
+          "pred_km": 854.0,
+          "error_km": 81.3
+        }
+      ]
+    },
+    "micro_only": {
+      "per_site_error_km": [
+        50.80000000000001,
+        112.20000000000002,
+        154.0000000000001,
+        112.5
+      ],
+      "assignment": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "mean_abs_error_km": 107.37500000000003,
+      "median_abs_error_km": 112.35000000000001,
+      "hits": {
+        "2.0": 0,
+        "5.0": 0,
+        "10.0": 0,
+        "25.0": 0
+      },
+      "p_vs_uniform": {
+        "p_mean_error": 0.23905760942390575,
+        "p_hits@2.0km": 1.0,
+        "p_hits@5.0km": 1.0,
+        "p_hits@10.0km": 1.0,
+        "p_hits@25.0km": 1.0
+      },
+      "p_vs_regular_spacing": {
+        "p_mean_error": 0.8387316126838732,
+        "p_hits@2.0km": 1.0,
+        "p_hits@5.0km": 1.0,
+        "p_hits@10.0km": 1.0,
+        "p_hits@25.0km": 1.0
+      },
+      "pairs": [
+        {
+          "gt": "Esna",
+          "gt_km": 158.4,
+          "pred_km": 107.6,
+          "error_km": 50.8
+        },
+        {
+          "gt": "Nag Hammadi",
+          "gt_km": 348.6,
+          "pred_km": 236.4,
+          "error_km": 112.2
+        },
+        {
+          "gt": "Assiut",
+          "gt_km": 529.4,
+          "pred_km": 375.4,
+          "error_km": 154.0
+        },
+        {
+          "gt": "Delta (Mohamed Ali)",
+          "gt_km": 935.3,
+          "pred_km": 822.8,
+          "error_km": 112.5
+        }
+      ]
+    },
+    "equal_spacing": {
+      "per_site_error_km": [
+        33.125,
+        7.224999999999966,
+        56.97499999999991,
+        118.375
+      ],
+      "assignment": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "mean_abs_error_km": 53.92499999999997,
+      "median_abs_error_km": 45.049999999999955,
+      "hits": {
+        "2.0": 0,
+        "5.0": 0,
+        "10.0": 1,
+        "25.0": 1
+      },
+      "p_vs_uniform": {
+        "p_mean_error": 0.023339766602333976,
+        "p_hits@2.0km": 1.0,
+        "p_hits@5.0km": 1.0,
+        "p_hits@10.0km": 0.1751282487175128,
+        "p_hits@25.0km": 0.40649593504064957
+      },
+      "p_vs_regular_spacing": {
+        "p_mean_error": 0.12494875051249488,
+        "p_hits@2.0km": 1.0,
+        "p_hits@5.0km": 1.0,
+        "p_hits@10.0km": 0.3065569344306557,
+        "p_hits@25.0km": 0.6040039599604003
+      },
+      "pairs": [
+        {
+          "gt": "Esna",
+          "gt_km": 158.4,
+          "pred_km": 125.28,
+          "error_km": 33.12
+        },
+        {
+          "gt": "Nag Hammadi",
+          "gt_km": 348.6,
+          "pred_km": 355.82,
+          "error_km": 7.22
+        },
+        {
+          "gt": "Assiut",
+          "gt_km": 529.4,
+          "pred_km": 586.38,
+          "error_km": 56.97
+        },
+        {
+          "gt": "Delta (Mohamed Ali)",
+          "gt_km": 935.3,
+          "pred_km": 816.92,
+          "error_km": 118.38
+        }
+      ]
+    }
+  },
+  "branches": {
+    "rosetta": {
+      "pred_branch_km": 26.0,
+      "vs": [
+        {
+          "gt": "Idfina",
+          "gt_branch_km": 196.6,
+          "error_km": 170.6
+        }
+      ],
+      "p_nearest_vs_uniform": 0.887855607219639
+    },
+    "damietta": {
+      "pred_branch_km": 14.0,
+      "vs": [
+        {
+          "gt": "Zifta",
+          "gt_branch_km": 90.2,
+          "error_km": 76.2
+        },
+        {
+          "gt": "Damietta (Faraskur)",
+          "gt_branch_km": 216.0,
+          "error_km": 202.0
+        }
+      ],
+      "p_nearest_vs_uniform": 0.9466526673666317
+    }
+  },
+  "speculative_main_stem": [
+    {
+      "chainage_km": 58.0,
+      "lon": 32.90218,
+      "lat": 24.57279,
+      "marginal_gain_km2": 240.21359999999913,
+      "nearest_known_km": 100.4,
+      "status": "novel candidate"
+    },
+    {
+      "chainage_km": 336.0,
+      "lon": 32.24949,
+      "lat": 26.07146,
+      "marginal_gain_km2": 19.504799999998795,
+      "nearest_known_km": 12.6,
+      "status": "near known site"
+    },
+    {
+      "chainage_km": 854.0,
+      "lon": 31.27229,
+      "lat": 29.57916,
+      "marginal_gain_km2": 150.0767999999989,
+      "nearest_known_km": 81.3,
+      "status": "novel candidate"
+    }
+  ],
+  "K_sweep": {
+    "1": {
+      "sites_km": [
+        854.0
+      ],
+      "area_km2": 13970.126699999999,
+      "gt_errors_km": [
+        null,
+        null,
+        null,
+        81.3
+      ]
+    },
+    "2": {
+      "sites_km": [
+        538.0,
+        854.0
+      ],
+      "area_km2": 18745.0929,
+      "gt_errors_km": [
+        null,
+        null,
+        8.6,
+        81.3
+      ]
+    },
+    "3": {
+      "sites_km": [
+        232.0,
+        538.0,
+        854.0
+      ],
+      "area_km2": 20746.7082,
+      "gt_errors_km": [
+        73.6,
+        null,
+        8.6,
+        81.3
+      ]
+    },
+    "4": {
+      "sites_km": [
+        54.0,
+        354.0,
+        538.0,
+        854.0
+      ],
+      "area_km2": 21795.5124,
+      "gt_errors_km": [
+        104.4,
+        5.4,
+        8.6,
+        81.3
+      ]
+    },
+    "5": {
+      "sites_km": [
+        28.0,
+        54.0,
+        354.0,
+        538.0,
+        854.0
+      ],
+      "area_km2": 21817.5363,
+      "gt_errors_km": [
+        104.4,
+        5.4,
+        8.6,
+        81.3
+      ]
+    },
+    "6": {
+      "sites_km": [
+        28.0,
+        54.0,
+        354.0,
+        538.0,
+        838.0,
+        854.0
+      ],
+      "area_km2": 21821.8536,
+      "gt_errors_km": [
+        104.4,
+        5.4,
+        8.6,
+        81.3
+      ]
+    },
+    "7": {
+      "sites_km": [
+        10.0,
+        30.0,
+        54.0,
+        354.0,
+        538.0,
+        838.0,
+        854.0
+      ],
+      "area_km2": 21824.899199999996,
+      "gt_errors_km": [
+        104.4,
+        5.4,
+        8.6,
+        81.3
+      ]
+    },
+    "8": {
+      "sites_km": [
+        10.0,
+        30.0,
+        50.0,
+        54.0,
+        354.0,
+        538.0,
+        838.0,
+        854.0
+      ],
+      "area_km2": 21825.344699999998,
+      "gt_errors_km": [
+        104.4,
+        5.4,
+        8.6,
+        81.3
+      ]
+    }
+  }
+}
