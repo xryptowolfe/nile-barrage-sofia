@@ -34,7 +34,7 @@ Findings
 2026-12-08/09, cells DIAG150F64 then DIAG150F32 of `colab/nile_sofia_diag.ipynb` (5847 x 27 cells, natural river,
 Q = 700 m3/s, same 1-D initial state). Neither run met the 1 % balance stop; both ran the full 900 h.
 float64: 707,200 steps in 45 min; float32: 682,800 steps in 7 min.
-Files: `gpu_150_f64.json`, `gpu_150_f32.json`, `gpu_150_f64.log` (the float32 cell log was not kept; its JSON has every snapshot).
+Files: `gpu_150_f64.json`, `gpu_150_f32.json` (every 24 h snapshot; cell logs are not committed).
 
 | t (h) | Q_in | Q_out f64 (% of in) | front f64 (km) | leak f64 (m3/s) | Q_out f32 | front f32 (km) | leak f32 (m3/s) | closure f32 |
 |---|---|---|---|---|---|---|---|---|
