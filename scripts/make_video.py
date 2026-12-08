@@ -782,7 +782,7 @@ def main():
     subprocess.run([ff, "-y", "-v", "error", "-i", OUT, *common, "-pass", "1", "-an", "-f", "mp4", os.devnull], check=True)
     subprocess.run([ff, "-y", "-v", "error", "-i", OUT, *common, "-pass", "2", "-maxrate", "2500k", "-bufsize", "4000k", "-c:a", "aac", "-b:a", "128k",
                     "-pix_fmt", "yuv420p", "-movflags", "+faststart", WEB], check=True)
-    subprocess.run([ff, "-y", "-v", "error", "-ss", "4.5", "-i", OUT, "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "3",
+    subprocess.run([ff, "-y", "-v", "error", "-ss", "10.5", "-i", OUT, "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "3",
                     WEB.replace(".mp4", "_poster.jpg")], check=True)
     print(WEB, os.path.getsize(WEB) // 1024, "KB")
 

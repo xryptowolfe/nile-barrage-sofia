@@ -396,7 +396,7 @@ function decodeWin(name){
                pr?`Sealed prediction (${pr.s_km.toFixed(0)} km)`:'No sealed prediction in this reach'];
   $('win-name').textContent=nm;
   let cap=`Top: ${gt?`the real ${gt.gt} barrage`:'no real barrage in this reach'}. Bottom: `;
-  if(pr&&gt){const d=pr.s_km-gt.gt_km;cap+=`the sealed prediction, ${Math.abs(d).toFixed(1)} km ${d>=0?'downstream':'upstream'}.`}
+  if(pr&&gt){const d=gt.pred_km-gt.gt_km;cap+=`the sealed prediction, ${gt.error_km.toFixed(1)} km ${d>=0?'downstream':'upstream'}.`}
   else cap+=pr?'the sealed prediction.':'no sealed prediction in this reach.';
   $('win-cap').textContent=cap;
 }
