@@ -26,3 +26,45 @@ Findings
    own boundary budget implied. Boundary fluxes and the front position are almost unaffected so far.
 3. Consequence: float32 full-river results over hundreds of hours (steady_75) are not mass-conservative and
    should be treated as qualitative; pool levels near the barrages, set by the crests, are less sensitive.
+
+
+# Step 2: whole river at 150 m to the outlet, float64 vs float32 (T4)
+
+`scripts/diag_mass_front.py --ds 150 --dn 150 --hours 900 --snap-hours 24 --stop-balance 0.01`, Colab Tesla T4,
+2026-12-08/09, cells DIAG150F64 then DIAG150F32 of `colab/nile_sofia_diag.ipynb` (5847 x 27 cells, natural river,
+Q = 700 m3/s, same 1-D initial state). Neither run met the 1 % balance stop; both ran the full 900 h.
+float64: 707,200 steps in 45 min; float32: 682,800 steps in 7 min.
+Files: `gpu_150_f64.json`, `gpu_150_f32.json`, `gpu_150_f64.log` (the float32 cell log was not kept; its JSON has every snapshot).
+
+| t (h) | Q_in | Q_out f64 (% of in) | front f64 (km) | leak f64 (m3/s) | Q_out f32 | front f32 (km) | leak f32 (m3/s) | closure f32 |
+|---|---|---|---|---|---|---|---|---|
+| 24 | 698.5 | 346.2 (49.6 %) | 30 | -0.00 | 346.0 | 30 | -1.4 | +0.39 % |
+| 96 | 699.0 | 355.5 (50.9 %) | 136 | 0.00 | 355.3 | 131 | -5.0 | +1.17 % |
+| 192 | 699.1 | 357.7 (51.2 %) | 229 | 0.00 | 356.6 | 179 | +65.4 | -7.01 % |
+| 288 | 699.1 | 368.3 (52.7 %) | 318 | 0.00 | 365.2 | 202 | +84.7 | -11.74 % |
+| 384 | 699.1 | 385.2 (55.1 %) | 433 | 0.00 | 376.7 | 218 | +121.1 | -16.45 % |
+| 480 | 699.1 | 401.3 (57.4 %) | 555 | -0.00 | 408.6 | 232 | +138.4 | -21.46 % |
+| 600 | 699.1 | 460.7 (65.9 %) | 702 | 0.00 | 459.6 | 244 | +142.5 | -26.98 % |
+| 720 | 699.1 | 567.6 (81.2 %) | 829 | 0.00 | 500.1 | 255 | +152.8 | -32.32 % |
+| 816 | 699.1 | 633.5 (90.6 %) | 932 | -0.00 | 510.2 | 262 | +155.7 | -36.27 % |
+| 900 | 699.1 | 667.8 (95.5 %) | 932 | -0.00 | 513.8 | 268 | +154.3 | -39.32 % |
+
+Findings
+4. Confirmed: the gap is a filling front, and it closes when the front arrives. In float64 (closure better than
+   2e-12 of the inflow volume throughout) the front travels 1.0-1.4 km/h and reaches the outlet (km 932) at about
+   816 h. Outflow is flat at 346-360 m3/s while the front is upstream, then climbs once it nears the outlet:
+   461 m3/s at 600 h, 634 at 816 h, 668 m3/s (95.5 % of inflow) at 900 h. It is still rising by ~5 m3/s per day, so
+   the 1 % criterion needs on the order of another 100-200 h. At 288 h (the length of steady_75) float64 gives 368
+   m3/s out, 53 % of inflow, a 47 % gap, close to the 42-44 % steady_75 reported (different grid and precision),
+   so that gap is the filling, not a solver fault.
+5. float32 fails badly on long runs, also at 150 m. Mass closure is within ~1 % for the first ~100 h (which is why
+   the 96 h `results/reach/transient_150_natural.json` run closed to about 1 %), then the leak grows to a steady
+   ~155 m3/s, the volume error reaches -39 % at 900 h, and the front stalls near km
+   268 instead of reaching the outlet. Its outflow (514 m3/s at 900 h) rises for the wrong reason.
+   float32 is 6.5x faster on the T4, which is why it was the production default.
+6. Consequences. steady_75 (float32, 288 h, 75 m) cannot be trusted for anything that depends on the stored volume or
+   on levels between barrages; its pools at the crests are the least affected quantity. Any long float32 run is
+   suspect, possibly including part of the 1-5 % in-out residual of the 115 km reach convergence runs (not yet
+   checked). Verification gates were already run in float64 and are unaffected.
+   Next (step 3 of the plan): keep the state update in float64 (mixed precision) or add compensated summation,
+   re-run the gates, then warm-start 75 m from the converged 150 m float64 field.
