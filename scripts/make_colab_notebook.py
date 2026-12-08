@@ -21,7 +21,7 @@ def bundle():
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def main(vv_only=False):
+def main(vv_only=False, diag=False):
     cells = []
     md = lambda t: cells.append({"cell_type": "markdown", "metadata": {}, "source": t.strip().splitlines(True)})
     code = lambda t: cells.append({"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [],
@@ -46,10 +46,19 @@ print("seal ok:", blind.verify_seal("results/siting/predictions.json", "results/
     ]
     if vv_only:
         steps = steps[:2]
+    if diag:  # mass closure (float32 vs float64) and filling-front arrival, natural river
+        D = '[sys.executable, "scripts/diag_mass_front.py", '
+        steps = [("DATA", None, None),
+                 ("DIAG75F32", D + '"--ds", "75", "--dn", "75", "--precision", "f32", "--hours", "48", "--snap-hours", "6", "--out", "results/gpu/diag_75_f32.json"]', "results/gpu/diag_75_f32.json"),
+                 ("DIAG75F64", D + '"--ds", "75", "--dn", "75", "--precision", "f64", "--hours", "48", "--snap-hours", "6", "--max-wall-s", "2700", "--out", "results/gpu/diag_75_f64.json"]', "results/gpu/diag_75_f64.json"),
+                 ("DIAG150F32", D + '"--ds", "150", "--dn", "150", "--precision", "f32", "--hours", "900", "--snap-hours", "24", "--stop-balance", "0.01", "--max-wall-s", "2400", "--out", "results/gpu/diag_150_f32.json"]', "results/gpu/diag_150_f32.json"),
+                 ("DIAG150F64", D + '"--ds", "150", "--dn", "150", "--precision", "f64", "--hours", "900", "--snap-hours", "24", "--stop-balance", "0.01", "--max-wall-s", "5400", "--out", "results/gpu/diag_150_f64.json"]', "results/gpu/diag_150_f64.json")]
     for tag, cmd, out in steps:
         if tag == "DATA":
-            code('''for c in (["bash", "scripts/fetch_dem90.sh", "data_cache/dem90"], [sys.executable, "scripts/build_corridor.py"],
-          [sys.executable, "scripts/run_nile_reach.py", "strip", "--grids", "106.1,106.1;75,75;53,53"]):
+            grids = "75,75;150,150" if diag else "106.1,106.1;75,75;53,53"
+            code(f'''GRIDS = "{grids}"
+for c in (["bash", "scripts/fetch_dem90.sh", "data_cache/dem90"], [sys.executable, "scripts/build_corridor.py"],
+          [sys.executable, "scripts/run_nile_reach.py", "strip", "--grids", GRIDS]):
     r = subprocess.run(c, capture_output=True, text=True); print(r.stdout[-800:], r.stderr[-800:])''')
             continue
         code(f'''t0 = time.time()
@@ -64,10 +73,10 @@ print("wall", round(time.time() - t0), "s")''')
     nb = {"cells": cells, "metadata": {"accelerator": "GPU", "colab": {"gpuType": "T4", "provenance": []},
                                        "kernelspec": {"name": "python3", "display_name": "Python 3"}, "language_info": {"name": "python"}},
           "nbformat": 4, "nbformat_minor": 0}
-    p = os.path.join(ROOT, "colab", "nile_sofia_vv_only.ipynb" if vv_only else "nile_sofia_t4_selfcontained.ipynb")
+    p = os.path.join(ROOT, "colab", "nile_sofia_diag.ipynb" if diag else "nile_sofia_vv_only.ipynb" if vv_only else "nile_sofia_t4_selfcontained.ipynb")
     json.dump(nb, open(p, "w"))
     print(p, os.path.getsize(p))
 
 
 if __name__ == "__main__":
-    main(vv_only="--vv-only" in sys.argv)
+    main(vv_only="--vv-only" in sys.argv, diag="--diag" in sys.argv)
