@@ -10,6 +10,28 @@ The results page is `web/index.html`. Serve it with `python -m http.server -d we
 `python scripts/build_web_data.py`. It plays back simulated pools filling, maps predicted against real sites,
 and lists every gate with its numbers.
 
+![Simulated pools filling behind the real barrages, the sealed prediction and the forecast site along 922 km of the Nile](docs/media/nile_pools.gif)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/siting_map.png" alt="Map of sealed predictions against held-out real barrages"></td>
+<td width="50%"><img src="docs/media/stoker_dambreak.gif" alt="Stoker dam break: solver against exact solution"><br><br><img src="docs/media/thacker_wetdry.gif" alt="Thacker 2-D wet/dry oscillation in a paraboloid"></td>
+</tr>
+</table>
+
+![Convergence on a Tesla T4: float32 floor against the float64 build](docs/media/verification_t4.png)
+
+These figures come from `python scripts/make_readme_media.py`, which renders the built web data and the GPU
+reports.
+* **Top:** the 2-D transient after the gates close. It is the same run as the page's long profile.
+* **Left:** the sealed blind test on the map.
+* **Right:** two verification gates against their exact solutions.
+* **Bottom:** the T4 verification run. Float32 hits a round-off floor at the finest grids; the float64 build
+  of the same kernels keeps converging.
+
+The Thacker animation comes from the float32 `quick` run, with 1 mm film thresholds. The thin films stranded
+at the rim are what limit its accuracy (see the GPU verification section below).
+
 ## Headline results (honest version)
 
 | | Tier-1 model (sealed) | + micro refinement (sealed) | Random sites | Regular spacing |
@@ -169,6 +191,7 @@ done
 python scripts/run_nile_reach.py gci --out results/reach/gci_assiut.json
 python scripts/audit_original_claim.py ../colab_files.zip
 python scripts/build_web_data.py
+python scripts/make_readme_media.py                                  # README GIFs / figures
 ```
 
 GPU: `python scripts/make_colab_notebook.py` writes `colab/nile_sofia_t4_selfcontained.ipynb`. The code is
@@ -191,6 +214,7 @@ configs/      siting_prereg.json (pre-registered parameters with rationale)
 data/ground_truth/nile_barrages_osm.json   held-out OSM barrage structures (ODbL)
 results/      siting (sealed predictions, evaluation), vv, reach, anim, audit
 web/          index.html + data/ (built)
+docs/media/   README animations and figures (make_readme_media.py)
 colab/        nile_sofia_t4_selfcontained.ipynb, nile_sofia_vv_only.ipynb (generated)
 tests/        pytest gates
 ```
