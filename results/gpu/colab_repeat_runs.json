@@ -1,0 +1,78 @@
+{
+ "note": "Two further Colab T4 runs (2026-12-08) that are not stored as full reports because they repeat ones that are. Values were compared number-by-number against the saved reports in the browser before writing this file.",
+ "v4_float32_repeat": {
+  "notebook": "nile_sofia_vv_f64_v4 (fresh T4 runtime), cell VV: run_vv.py --level full (float32)",
+  "compared_with": "vv_report_gpu_full.json",
+  "result": "Same gate statuses (G1-G3, G7, G8 PASS; G4, G5, G6 FAIL at the float32 floor). G1-G7 and G9 numbers identical bit-for-bit; G5 only adds the film_thresholds_m = 0.001 field written by the newer code. G8 differs at round-off level (GPU atomics are not ordered).",
+  "G8_adjoint": {
+   "dLdn_adjoint": -1.080942988395691,
+   "dLdn_fd": -1.0812643449753523,
+   "rel_err": 0.00029720445435449437,
+   "saved_report_dLdn_adjoint": -1.08094322681427
+  },
+  "G9_cell_updates_per_s": 371928766.93167084,
+  "total_wall_s": 210.6,
+  "gate_wall_s": {
+   "G1": 15.71,
+   "G2": 1.09,
+   "G3": 25.89,
+   "G4": 95.61,
+   "G5": 15.83,
+   "G6": 44.58,
+   "G7": 3.48,
+   "G8": 2.49,
+   "G9": 5.9
+  }
+ },
+ "v3_float64_production_thresholds": {
+  "notebook": "nile_sofia_vv_f64_v3, cell VV64: run_vv.py --level full --precision f64, before precision-specific Thacker thresholds",
+  "compared_with": "vv_report_gpu_full_f64.json",
+  "result": "7/8: G1-G4 and G6-G8 identical bit-for-bit to the final float64 report; G5 FAILS. With the 1 mm film thresholds the Thacker error stalls at ~3e-4 m in float64 too, which showed the stall is the thin-film threshold, not precision. Fixed by 1e-5 m thresholds in float64 (final report: order 0.92).",
+  "G5_thacker": {
+   "status": "FAIL",
+   "film_thresholds_m": 0.001,
+   "criterion": "converges (order > 0.7), h >= 0, mass to 1e-5",
+   "rows": [
+    {
+     "N": 100,
+     "L1_h": 0.0003960844133656946,
+     "rel_mass": 1.7669714110164212e-16,
+     "min_h": 0.0
+    },
+    {
+     "N": 200,
+     "L1_h": 0.00030603573716327955,
+     "rel_mass": 0.0,
+     "min_h": 0.0
+    },
+    {
+     "N": 400,
+     "L1_h": 0.00030313409926642775,
+     "rel_mass": 1.7669732333348603e-16,
+     "min_h": 0.0
+    },
+    {
+     "N": 800,
+     "L1_h": 0.0003125262084253819,
+     "rel_mass": 0.0,
+     "min_h": 0.0
+    }
+   ],
+   "observed_order": 0.10392362357623067,
+   "wall_s": 76.84
+  },
+  "G9_cell_updates_per_s": 364523488.1623016,
+  "total_wall_s": 535,
+  "gate_wall_s": {
+   "G1": 19.18,
+   "G2": 1.41,
+   "G3": 30.61,
+   "G4": 303.6,
+   "G5": 76.84,
+   "G6": 81.4,
+   "G7": 10.72,
+   "G8": 5.16,
+   "G9": 6.06
+  }
+ }
+}

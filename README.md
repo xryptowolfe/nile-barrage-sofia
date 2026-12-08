@@ -66,6 +66,27 @@ at the rim are what limit its accuracy (see the GPU verification section below).
   mostly undo the micro shifts back to the tier-1 sites at 54 and 854 km. The list stays in the sealed file
   for the record, but it is not an independent prediction.
 
+## Study status (final, 2026-12-08)
+
+**Done**
+* **Blind test.** Sealed before the ground truth was read, unblinded, and scored against random and
+  regular-spacing nulls.
+* **Verification.** 8/8 graded gates on CPU (quick level) and on a T4 (full level, float64). The float32 floor
+  failures are kept on record.
+* **Assiut reach.** Grid convergence on CPU (212/150/106 m) and on the T4 (106/75/53 m). The pool level
+  converges to ±1.9 mm.
+* **Transients.** 96 h at 150 m for four scenarios.
+* **Forecast.** A post-hoc forecast of an unbuilt fifth site, checked in the 2-D simulation: +683 km²
+  simulated against +702 km² forecast.
+* **GPU results.** Every Colab run is in `results/gpu/`, indexed in [`results/gpu/README.md`](results/gpu/README.md).
+
+**Open (reported, not hidden)**
+* **No steady state on the whole river.** The 75 m run had not reached one after 288 h: 42–44 % of the inflow
+  was still being stored. Next step: start from a 2-D state or run longer.
+* **Backwater length.** It is not grid-converged on the Assiut reach, and no grid there met the 1 %
+  inflow/outflow criterion.
+* **Misses.** Esna and the Delta barrage are missed. The model has no bifurcation term.
+
 ## Pipeline
 
 ```
