@@ -13,6 +13,7 @@ dependencies = ["numpy>=1.26", "scipy>=1.11", "sympy>=1.12", "warp-lang>=1.5"]
 [project.optional-dependencies]
 geo = ["rasterio>=1.3", "scikit-image>=0.22", "shapely>=2.0"]
 test = ["pytest>=8"]
+video = ["imageio-ffmpeg>=0.5", "pillow>=10", "matplotlib>=3.8"]
 
 [tool.setuptools]
 packages = ["sofia_nile"]

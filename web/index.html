@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nile Barrage Blind Test</title>
-<meta name="claude:search" content="A technical report on a symbolic-to-GPU shallow-water solver and a sealed blind test that predicts where irrigation barrages sit on the Nile. It plays back simulated pools filling along 922 km of river, maps predicted against real barrage sites, and lists every verification gate with convergence plots. It reads like a hydrographic survey sheet with long-profile charts, a river map and animated test cases.">
+<meta name="claude:search" content="A technical report on a symbolic-to-GPU shallow-water solver and a sealed blind test that predicts where irrigation barrages sit on the Nile. It plays back simulated pools filling along 922 km of river, maps predicted against real barrage sites, and lists every verification gate with convergence plots. It opens with a short film over satellite imagery and reads like a hydrographic survey sheet with long-profile charts, a river map and animated test cases.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -35,6 +35,7 @@ nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:6px 0}
 nav.scroll a:hover,nav.scroll a:focus-visible{color:var(--water);text-decoration:underline}
 @media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
 .fig{position:relative;min-height:340px}
+.film{margin:22px 0 0}.film video{display:block;width:100%;max-width:1240px;aspect-ratio:16/9;background:#0d1c24;border-radius:6px}.film figcaption{margin-top:8px}
 .fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
 svg text{font-family:Overpass,Arial,sans-serif;font-size:13px;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
 .hero{min-height:380px}
@@ -86,6 +87,12 @@ footer a,main a{color:var(--water)}
   <h1>A sealed physics model placed two of four Nile barrages within 9 km of the real ones</h1>
   <p class="lede">A gravity-command model chose barrage sites on the 932 km Nile from Aswan to the Delta apex using only terrain and water masks. The predictions were hashed before any barrage location was read. It beats random siting (p = <span id="p-unif" class="tnum">…</span>) but not, convincingly, engineer-style regular spacing (p = <span id="p-reg" class="tnum">…</span>). The same Warp solver, which passes every Sofia-style verification gate, then shows how each set of barrages ponds the river.</p>
   <p id="loading">Loading results…</p>
+  <figure class="film">
+   <video controls preload="none" playsinline poster="media/nile_study_poster.jpg" aria-label="Film of the whole study over Sentinel-2 satellite imagery">
+    <source src="media/nile_study.mp4" type="video/mp4">
+   </video>
+   <figcaption class="muted small">The study in 2½ minutes: verification gates, a flight down the Nile past every real and predicted barrage, the pools filling, the blind score, the forecast site and the GPU runs. Imagery: Sentinel-2 cloudless 2016 by EOX (s2maps.eu), CC BY 4.0, contains modified Copernicus Sentinel data 2016. Rendered by <code>scripts/make_video.py</code>.</figcaption>
+  </figure>
  </div>
 </header>
 <nav class="scroll" aria-label="Sections"><a href="#pools">Pools</a><a href="#blind">Blind test</a><a href="#inside">Inside a pool</a><a href="#speculation">Speculative sites</a><a href="#verification">Verification</a><a href="#terrain">Real-terrain checks</a><a href="#corrections">Corrections</a><a href="#reproduce">Reproduce</a></nav>

@@ -8,6 +8,13 @@ barrages sit on the 932 km Nile between Aswan and the Delta apex? (The simulated
 of that centreline, so it is 922 km long.)
 
 **Live results page: https://xryptowolfe.github.io/nile-barrage-sofia/**
+
+**Film of the study (2½ min):**
+[![Film of the study over Sentinel-2 satellite imagery](web/media/nile_study_poster.jpg)](https://xryptowolfe.github.io/nile-barrage-sofia/media/nile_study.mp4)
+It covers the verification gates, a flight down the Nile past every real and predicted barrage, the pools
+filling, the blind score, the forecast site and the GPU runs. `python scripts/make_video.py` renders it. The
+imagery is Sentinel-2 cloudless 2016 by EOX (s2maps.eu, CC BY 4.0) and contains modified Copernicus Sentinel
+data 2016.
 GitHub Pages builds it from `web/` on every push. To serve it locally, run `python -m http.server -d web`
 after `python scripts/build_web_data.py`. It plays back simulated pools filling, maps predicted against real sites,
 and lists every gate with its numbers.
@@ -239,6 +246,7 @@ done
 python scripts/run_nile_reach.py gci --out results/reach/gci_assiut.json
 python scripts/build_web_data.py
 python scripts/make_readme_media.py                                  # README GIFs / figures
+python scripts/make_video.py                                         # film (pip install -e ".[video]"; fetches EOX tiles)
 ```
 
 GPU: `python scripts/make_colab_notebook.py` writes `colab/nile_sofia_t4_selfcontained.ipynb`. The code is
@@ -257,7 +265,7 @@ Each cell prints a `@@TAG@@{json}@@END@@` summary. These summaries are copied in
 sofia_nile/   dsl, lower (codegen), solver, analytic, verify, geo, siting, blind, reach
 scripts/      run_vv, build_corridor, run_siting_blind, unblind_evaluate, run_nile_reach,
               speculative_posthoc, diag_storage, command_from_sim, make_vv_animations,
-              audit_original_claim, build_web_data, make_readme_media, make_colab_notebook
+              audit_original_claim, build_web_data, make_readme_media, make_video, make_colab_notebook
 configs/      siting_prereg.json (pre-registered parameters with rationale)
 data/ground_truth/nile_barrages_osm.json   held-out OSM barrage structures (ODbL)
 results/      siting (sealed predictions, evaluation), vv, reach, anim, audit
