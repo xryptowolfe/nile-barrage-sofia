@@ -167,6 +167,22 @@ production terrain runs stay float32: their errors are centimetres, far above th
   | Forecast site, 830 km | 23.04 m | 22.93 m |
 
   Heads are 3.9–5.0 m and backwaters run 44–95 km.
+* **Whole river at 75 m on the T4** (`results/gpu/steady_75.json`). The run used 11,694 × 53 cells and five
+  scenarios batched on one GPU, for 288 simulated hours (536,800 steps, 86 min at 323 M cell-updates/s).
+  **It did not reach a steady state.**
+  * At 288 h every scenario, including the natural river with no barrages, still stores 42–44 % of the
+    inflow. Levels still rise by up to 3 cm a day.
+  * The barrage pools are already at or above design. Nag Hammadi and Assiut are within 0.03 m and Esna is
+    0.19 m high.
+  * Command areas computed from the simulated water surface come within 0.5 % of those from the design levels
+    in every scenario.
+  * Adding the forecast site at 830 km raises the simulated command area by **683 km²**, against 702 km² from
+    the post-hoc forecast.
+
+  Backwater lengths and levels between the barrages are not final while the river is still filling. The 2-D
+  surface sits 0.24 m RMS above the 1-D starting state, so the likely cause is that the whole river has to fill
+  to the 2-D model's own equilibrium. That is not yet confirmed. Starting from a 2-D state, or running longer,
+  is the next step.
 * **Where the water goes** (`scripts/diag_storage.py`). After 96 h the whole river is still filling its own
   channel, at about 350 m³/s. Overbank storage is under 1 m³/s, on 4.7 km² of wet land. An earlier guess that
   water was leaking onto the floodplain was wrong.
@@ -209,7 +225,7 @@ embedded, so the notebook needs no clone or upload. Open it on a GPU runtime and
 * the full verification level, in float64 and float32;
 * the corridor build from public AWS open data;
 * the 106/75/53 m convergence ladder;
-* a 75 m full-river steady state with command areas.
+* a 75 m full-river run towards steady state, with command areas (288 h; not yet steady).
 
 Each cell prints a `@@TAG@@{json}@@END@@` summary. These summaries are copied into `results/gpu/`.
 `--vv-only` writes a short notebook with just the two verification runs.

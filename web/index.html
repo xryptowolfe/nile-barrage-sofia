@@ -192,6 +192,11 @@ footer a,main a{color:var(--water)}
   <div class="scroll"><table id="gci"></table></div>
   <div class="fig" style="min-height:300px;margin-top:14px"><svg id="gcifig" role="img" aria-label="Steady water level with and without the Assiut barrage, 2-D on three grids against 1-D"></svg></div>
   <div id="gcitext"></div>
+  <h3 id="steady75">Whole river at 75 m on the T4: still filling after 12 days</h3>
+  <p id="st75intro">Loading the 75 m run…</p>
+  <div class="scroll"><table id="st75"></table></div>
+  <div class="fig" style="min-height:260px;margin-top:14px"><svg id="st75fig" role="img" aria-label="Share of inflow still being stored in the river, per scenario, against simulated hours"></svg></div>
+  <div id="st75text"></div>
  </div>
 </section>
 
@@ -518,6 +523,25 @@ function terrain(){
     s.innerHTML=g});
   $('gcifig').parentElement.insertAdjacentHTML('afterend',`<div class="key"><span><i class="sw" style="background:var(--water)"></i>With Assiut barrage, 2-D finest grid</span><span><i class="sw" style="background:var(--ink)"></i>Natural river, 2-D</span><span>dashed: 1-D standard step</span><span><i class="sw" style="background:var(--muted)"></i>coarser grids</span></div>`);
 }
+function steady75(){
+  const R=D.checks.steady75;if(!R){$('st75intro').textContent='The 75 m full-river run is not in this build.';return}
+  const S=R.scenarios,names={natural:'Natural river',ground_truth:'Real barrages',sealed_macro:'Sealed prediction (tier-1)',sealed_full:'Sealed + micro refinement',gt_plus_speculative:'Real + forecast site'},
+    cols={natural:'--ink',ground_truth:'--water',sealed_macro:'--pred',sealed_full:'--muted',gt_plus_speculative:'--sand'},keys=Object.keys(S);
+  const kept=k=>{const b=S[k].budget_W_E;return (b[0]+b[1])/b[0]};
+  $('st75intro').textContent=`${R.grid.ns.toLocaleString()} × ${R.grid.nn} cells (${(R.grid.ns*R.grid.nn/1e6).toFixed(2)} M), ${keys.length} scenarios batched on one Tesla T4, ${R.hours} simulated hours from the natural 1-D state: ${R.steps.toLocaleString()} steps in ${(R.wall_s/60).toFixed(0)} min at ${(R.cell_updates_per_s/1e6).toFixed(0)} M cell-updates/s. It did not reach a steady state. Every scenario, including the natural river with no barrages, still stores 42–44 % of the inflow at 288 h (42–47 % of all the water that came in over the run), and levels still move up to ${(S.natural.steady_hist.at(-1).max_deta_m*100).toFixed(0)} cm per day.`;
+  $('st75').innerHTML=`<thead><tr><th>Scenario</th><th class="n">Share of inflow kept, 0–288 h</th><th class="n">Pool − design, per barrage (m)</th><th class="n">Command area from simulated levels km²</th><th class="n">From design levels km²</th></tr></thead><tbody>`+
+   keys.map(k=>{const v=S[k];return `<tr><td style="white-space:nowrap"><i class="sw" style="background:var(${cols[k]})"></i> ${esc(names[k]||k)}</td><td class="n">${(kept(k)*100).toFixed(1)} %</td><td class="n">${v.pools.length?v.pools.map(p=>{const d=+(p.pool_2d-p.target).toFixed(2);return (d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(2)}).join(' / '):'–'}</td><td class="n">${v.command_area_sim_km2!=null?Math.round(v.command_area_sim_km2).toLocaleString():'–'}</td><td class="n">${v.command_area_ideal_km2!=null?Math.round(v.command_area_ideal_km2).toLocaleString():'–'}</td></tr>`}).join('')+'</tbody>';
+  const s=$('st75fig');watch(s,()=>{
+    const W=s.clientWidth,H=s.clientHeight,m={l:46,r:14,t:14,b:34},w=W-m.l-m.r,h=H-m.t-m.b,t0=0,t1=R.hours,X=v=>m.l+(v-t0)/(t1-t0)*w,Y=v=>m.t+h-v/0.6*h;
+    let g='';for(const v of [0,0.1,0.2,0.3,0.4,0.5,0.6])g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`;
+    for(const v of axisTicks(t0,t1,W<520?3:6))g+=`<text x="${X(v)}" y="${H-14}" text-anchor="middle" style="fill:var(--muted)">${v}</text>`;
+    g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(0.01)}" y2="${Y(0.01)}" stroke="var(--green)" stroke-dasharray="4 4"/><text x="${W-m.r}" y="${Y(0.01)-5}" text-anchor="end" style="fill:var(--green)">1 % steady criterion</text>`;
+    for(const k of keys){const hst=S[k].steady_hist;g+=`<path d="${hst.map((p,i)=>`${i?'L':'M'}${X(p.t_h).toFixed(1)},${Y(p.balance_rel).toFixed(1)}`).join('')}" fill="none" stroke="var(${cols[k]})" stroke-width="2"/>`}
+    g+=`<text x="${m.l+6}" y="${m.t+12}" style="fill:var(--muted)">(inflow − outflow) / inflow, against simulated hours</text>`;
+    s.innerHTML=g});
+  const gt=S.ground_truth,sp=S.gt_plus_speculative,ph=D.site.posthoc&&D.site.posthoc.given_real.sites[0];
+  $('st75text').innerHTML=`<p><b>What still holds.</b> Pool levels are set by the crests, so they are already at or above design: within 0.03 m at Nag Hammadi and Assiut, and 0.19 m high at Esna. Command areas computed from the simulated water surface come within 0.5 % of those from the design levels in every scenario. Adding the forecast site at 830 km raises the simulated command area by ${Math.round(sp.command_area_sim_km2-gt.command_area_sim_km2)} km²${ph?`, against ${Math.round(ph.gain_km2)} km² from the post-hoc forecast`:''}.</p><p><b>What does not.</b> Backwater lengths and levels between barrages are not final while the river is still filling. The natural run still stores 42 % of the inflow too, so this is not caused by the barrages. The 2-D surface sits ${S.natural.rms_2d_minus_1d_m.toFixed(2)} m RMS above the 1-D start, so the likely reason is that the whole river has to fill up to the 2-D model's own equilibrium, at about 3 cm a day. That cause is not yet confirmed. Next step: start from a 2-D state, or run longer.</p>`;
+}
 function corrections(){
   const A=D.checks.audit;
   if(A){const u=A.nulls.any_water_cell,c=A.nulls.any_scored_cell;
@@ -540,7 +564,7 @@ function corrections(){
 async function boot(){
   try{
     D.site=await getJSON('site.json');D.vv=await getJSON('vv.json');D.checks=await getJSON('checks.json');
-    figures();scorecard();speculation();gates();corrections();terrain();
+    figures();scorecard();speculation();gates();corrections();terrain();steady75();
     watch($('map'),drawMap);watch($('null'),drawNull);watch($('marg'),drawMarg);
     try{D.tr=await getJSON('transient.json')}catch(e){D.tr=null}
     if(D.tr){$('q-low').textContent=`${D.tr.Q} m³/s`;if(D.tr.rise.gt_plus_speculative)$('herokey').insertAdjacentHTML('beforeend',`<span><i class="sw" style="background:var(--sand)"></i>Real barrages + forecast fifth (dashed)</span>`);const sl=$('tslider');sl.max=D.tr.t_h.length-1;sl.oninput=()=>setFrame(+sl.value);$('play').onclick=togglePlay;

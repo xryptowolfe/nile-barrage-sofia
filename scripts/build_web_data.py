@@ -223,7 +223,7 @@ def main():
     if sw:
         json.dump(sw, open(os.path.join(OUT, "strips.json"), "w"))
     extra = {}
-    for name, p in (("gci", "reach/gci_assiut.json"), ("gci_gpu", "gpu/gci_assiut_fine.json"), ("audit", "audit/original_claim_null.json")):
+    for name, p in (("gci", "reach/gci_assiut.json"), ("gci_gpu", "gpu/gci_assiut_fine.json"), ("steady75", "gpu/steady_75.json"), ("audit", "audit/original_claim_null.json")):
         if os.path.exists(os.path.join(RES, p)):
             extra[name] = load(p)
     cmd = os.path.join(RES, "reach", "command_sim.json")
