@@ -188,7 +188,7 @@ footer a,main a{color:var(--water)}
 <section class="band alt" id="terrain">
  <div class="wrap">
   <h2>Real-terrain checks on the Assiut reach</h2>
-  <p>Three nested grids (ratio √2) on a 115 km reach, each started from the coarser solution and run until it is steady: level change under 1 cm in 6 h and inflow equal to outflow within 1 % over that window. Eddies behind islands keep a few-percent ripple in the instantaneous face discharge; it is reported, not hidden. The 1-D column is an independent standard-step backwater solution on the same sections.</p>
+  <p>Three nested grids (ratio √2) on a 115 km reach, each started from the coarser solution. The target was a steady state: level change under 1 cm in 6 h, and inflow equal to outflow within 1 % over that window. No grid fully met it. Levels settled to under 1 mm per 6 h, but inflow and outflow still differed by 1–5 % (the In − out column), so the table marks every grid as not steady. Pool levels converge regardless, while the backwater length does not yet. Eddies behind islands keep a few-percent ripple in the instantaneous face discharge; it is reported, not hidden. The 1-D column is an independent standard-step backwater solution on the same sections.</p>
   <div class="scroll"><table id="gci"></table></div>
   <div class="fig" style="min-height:300px;margin-top:14px"><svg id="gcifig" role="img" aria-label="Steady water level with and without the Assiut barrage, 2-D on three grids against 1-D"></svg></div>
   <div id="gcitext"></div>
@@ -213,7 +213,7 @@ footer a,main a{color:var(--water)}
 <section class="band alt" id="reproduce">
  <div class="wrap">
   <h2>Reproduce</h2>
-  <p>CPU runs reproduce everything here on a laptop. The Colab notebook runs the full-resolution GPU versions on a T4: 75 m full-river steady states to uniform discharge and the finer convergence ladder.</p>
+  <p>CPU runs reproduce everything here on a laptop. The Colab notebook runs the GPU versions on a T4: the full verification level in float64 and float32, the 106 / 75 / 53 m convergence ladder, and a 75 m full-river run towards steady state.</p>
   <div class="controls"><button id="copy">Copy commands</button><span id="copied" class="muted small" role="status"></span></div>
 <pre id="cmds">pip install -e ".[geo,test]"
 pytest -q                                   # fast gates, CPU Warp
@@ -225,7 +225,9 @@ python scripts/run_nile_reach.py strip --grids "212.1,212.1;150,150;106.1,106.1"
 python scripts/run_nile_reach.py transient --ds 150 --dn 150 --scen natural --out results/reach/transient_150_natural.json
 python scripts/run_nile_reach.py gci --out results/reach/gci_assiut.json
 python scripts/build_web_data.py            # -&gt; web/data/*.json
-# GPU: open colab/nile_sofia_t4.ipynb on a T4 runtime</pre>
+python scripts/make_readme_media.py         # README animations -&gt; docs/media/
+# GPU: python scripts/make_colab_notebook.py, then open
+#      colab/nile_sofia_t4_selfcontained.ipynb on a GPU runtime and Run all</pre>
  </div>
 </section>
 </main>

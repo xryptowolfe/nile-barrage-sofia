@@ -219,7 +219,8 @@ Each cell prints a `@@TAG@@{json}@@END@@` summary. These summaries are copied in
 ```
 sofia_nile/   dsl, lower (codegen), solver, analytic, verify, geo, siting, blind, reach
 scripts/      run_vv, build_corridor, run_siting_blind, unblind_evaluate, run_nile_reach,
-              make_vv_animations, audit_original_claim, build_web_data
+              speculative_posthoc, diag_storage, command_from_sim, make_vv_animations,
+              audit_original_claim, build_web_data, make_readme_media, make_colab_notebook
 configs/      siting_prereg.json (pre-registered parameters with rationale)
 data/ground_truth/nile_barrages_osm.json   held-out OSM barrage structures (ODbL)
 results/      siting (sealed predictions, evaluation), vv, reach, anim, audit
