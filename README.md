@@ -4,10 +4,12 @@ A Sofia-style pipeline, inspired by Fermioniq's
 [From Prompt to Validated Solver](https://fermioniq.com/research-post.html?slug=from-prompt-to-validated-solver-sofia).
 It runs **symbolic PDE → generated NVIDIA Warp kernels → automated verification gates → real-terrain
 simulation**, and uses the result for a **sealed blind test**: can physics alone say where Egypt's irrigation
-barrages sit on the 932 km Nile between Aswan and the Delta apex?
+barrages sit on the 932 km Nile between Aswan and the Delta apex? (The simulated strip covers km 10–932
+of that centreline, so it is 922 km long.)
 
-The results page is `web/index.html`. Serve it with `python -m http.server -d web` after
-`python scripts/build_web_data.py`. It plays back simulated pools filling, maps predicted against real sites,
+**Live results page: https://xryptowolfe.github.io/nile-barrage-sofia/**
+GitHub Pages builds it from `web/` on every push. To serve it locally, run `python -m http.server -d web`
+after `python scripts/build_web_data.py`. It plays back simulated pools filling, maps predicted against real sites,
 and lists every gate with its numbers.
 
 ![Simulated pools filling behind the real barrages, the sealed prediction and the forecast site along 922 km of the Nile](docs/media/nile_pools.gif)
@@ -106,16 +108,21 @@ unedited in `results/gpu/vv_report_gpu_full_run1.json`. The failures and their c
 | G6 | MC-limiter pairwise order falls to 0.8 at N = 512 | Same float32 floor (L1 ≈ 1e-6) | Float64: orders 2.00–2.04 on every pair |
 | G5 | Thacker error stalls at L1 ≈ 3e-4 m | Not precision: the same stall happens in float64. It is the 1 mm thin-film threshold (`h_dry`, `eps_h`) | Thresholds scale with precision: 1e-5 m in float64, 1e-3 m in float32 (where 1e-5 breaks mass conservation) |
 
-**Float64 on the T4 passes all 8 gates** (`results/gpu/vv_report_gpu_full_f64.json`, 536 s):
+**Float64 on the T4 passes all 8 graded gates** (G1–G8; G9 is a throughput measurement) (`results/gpu/vv_report_gpu_full_f64.json`, 536 s):
 
 | Gate | Float64 result |
 |---|---|
-| G1 | max \|q\| = 6e-16 |
-| G2 | mass drift 0 |
-| G4 | order 1.97, L1 = 2.0e-6 at N = 1600 |
-| G5 | order 0.92, L1 = 3.3e-5 m, mass 2e-16 |
-| G6 | finest-pair orders 2.00–2.04 | The float32 report
-(`vv_report_gpu_full.json`) keeps its G4/G5/G6 failures as the honest record of float32's floor. The
+| G1 | lake at rest: max \|q\| = 6e-16 (tolerance 8e-15) |
+| G2 | closed-bowl mass drift 0, h ≥ 0 |
+| G3 | dam breaks: HLL-MUSCL order 1.00, Rusanov 0.73 (shocks limit both to ~1) |
+| G4 | flow over a bump: order 1.97, L1 = 2.0e-6 at N = 1600 |
+| G5 | Thacker wet/dry: order 0.92, L1 = 3.3e-5 m, mass 2e-16 |
+| G6 | manufactured solution: finest-pair orders 2.00–2.04 |
+| G7 | Manning normal depth within 0.22 % |
+| G8 | adjoint gradient vs finite differences: 0.03 % |
+| G9 | throughput (information only, not graded): 380 M cell-updates/s |
+
+The float32 report (`vv_report_gpu_full.json`) keeps its G4/G5/G6 failures as the honest record of float32's floor. The
 production terrain runs stay float32: their errors are centimetres, far above that floor. Throughput on the T4
 (float32, 2nd-order HLL, 4.2 M cells) is **353–380 M cell-updates/s**, about 60× the single-thread CPU.
 
@@ -166,6 +173,10 @@ production terrain runs stay float32: their errors are centimetres, far above th
 
 ### Corrections to the original project (`scripts/audit_original_claim.py`)
 
+The audit's result is committed in `results/audit/original_claim_null.json`. To rerun it you need the original
+project's Colab archive, which is not part of this repository:
+`python scripts/audit_original_claim.py <path to colab_files.zip>`.
+
 The original README claimed top candidates "1.22 km from the Rosetta Barrage and 0.69 km from the Damietta
 Barrage". That claim came from a 19 × 24 km box drawn around the bifurcation.
 
@@ -189,7 +200,6 @@ for s in natural ground_truth sealed_macro; do
   python scripts/run_nile_reach.py transient --ds 150 --dn 150 --scen $s --out results/reach/transient_150_$s.json
 done
 python scripts/run_nile_reach.py gci --out results/reach/gci_assiut.json
-python scripts/audit_original_claim.py ../colab_files.zip
 python scripts/build_web_data.py
 python scripts/make_readme_media.py                                  # README GIFs / figures
 ```
@@ -225,5 +235,7 @@ tests/        pytest gates
   COPERNICUS by the European Union and ESA.
 * ESA WorldCover 2021: CC BY 4.0.
 * Barrage locations: © OpenStreetMap contributors, ODbL 1.0.
+
+Code: MIT (see `LICENSE`). The data licences above still apply to the data and to results derived from it.
 
 This is an independent reimplementation of the Sofia workflow idea. It is not Fermioniq's software.
