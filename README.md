@@ -11,10 +11,11 @@ of that centreline, so it is 922 km long.)
 
 **Film of the study (2½ min):**
 [![Film of the study over Sentinel-2 satellite imagery](web/media/nile_study_poster.jpg)](https://xryptowolfe.github.io/nile-barrage-sofia/media/nile_study.mp4)
-It covers the verification gates, a flight down the Nile past every real and predicted barrage, the pools
+It opens with the Sofia-style flow that inspired the project (Fermioniq's Sofia; independent, not affiliated), then covers the verification gates, a flight down the Nile past every real and predicted barrage, the pools
 filling, the blind score, the forecast site and the GPU runs. `python scripts/make_video.py` renders it. The
 imagery is Sentinel-2 cloudless 2016 by EOX (s2maps.eu, CC BY 4.0) and contains modified Copernicus Sentinel
 data 2016. The music is an original score synthesized in code by `scripts/make_music.py` (no samples).
+The full-quality 1080p master is on the [film-v1 release](https://github.com/xryptowolfe/nile-barrage-sofia/releases/tag/film-v1).
 GitHub Pages builds it from `web/` on every push. To serve it locally, run `python -m http.server -d web`
 after `python scripts/build_web_data.py`. It plays back simulated pools filling, maps predicted against real sites,
 and lists every gate with its numbers.
