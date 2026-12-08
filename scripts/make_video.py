@@ -746,11 +746,18 @@ def main():
     print(OUT, count, "frames", round(count / FPS, 1), "s", os.path.getsize(OUT) // 1024, "KB")
     import subprocess
     ff = imageio_ffmpeg.get_ffmpeg_exe()
+    import make_music  # original synthesized score, cued to the scene boundaries
+    secs, total = make_music.sections_from_video()
+    wav = make_music.score(secs, total, make_music.WAV)
+    muxed = OUT.replace(".mp4", "_mux.mp4")
+    subprocess.run([ff, "-y", "-v", "error", "-i", OUT, "-i", wav, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+                    "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", muxed], check=True)
+    os.replace(muxed, OUT)
     os.makedirs(os.path.dirname(WEB), exist_ok=True)
     tmp = os.path.join(os.path.dirname(OUT), "pass")
-    common = ["-vf", "scale=1920:1080", "-c:v", "libx264", "-b:v", "1350k", "-preset", "slow", "-passlogfile", tmp, "-an"]
-    subprocess.run([ff, "-y", "-v", "error", "-i", OUT, *common, "-pass", "1", "-f", "mp4", os.devnull], check=True)
-    subprocess.run([ff, "-y", "-v", "error", "-i", OUT, *common, "-pass", "2", "-maxrate", "2500k", "-bufsize", "4000k",
+    common = ["-vf", "scale=1920:1080", "-c:v", "libx264", "-b:v", "1350k", "-preset", "slow", "-passlogfile", tmp]
+    subprocess.run([ff, "-y", "-v", "error", "-i", OUT, *common, "-pass", "1", "-an", "-f", "mp4", os.devnull], check=True)
+    subprocess.run([ff, "-y", "-v", "error", "-i", OUT, *common, "-pass", "2", "-maxrate", "2500k", "-bufsize", "4000k", "-c:a", "aac", "-b:a", "128k",
                     "-pix_fmt", "yuv420p", "-movflags", "+faststart", WEB], check=True)
     subprocess.run([ff, "-y", "-v", "error", "-ss", "4.5", "-i", OUT, "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "3",
                     WEB.replace(".mp4", "_poster.jpg")], check=True)
