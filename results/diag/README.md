@@ -113,7 +113,8 @@ Two fixes were needed on the way, both found by these runs:
   699.1 m3/s at km 50. Mixed mode now keeps t in float64. Plain float32 has the same clock error (its Q_in
   wanders 690-701 m3/s); it is left as is and documented here.
 - The stop tolerance of the float64 clock was first 1 ms, which ended the 0.05 s dam break up to 25 steps early
-  on the finest grids (full G3 failed at N = 1600/3200, `vv_report_gpu_full_mixed_v1`-era runs). It is now 1 us.
+  on the finest grids (full G3 failed at N = 1600/3200 in the second T4 mixed run, whose report was replaced;
+  `vv_report_gpu_full_mixed_v1.json`, from before the clock change, passed G3). It is now 1 us.
 
 Full verification level in mixed precision on the T4 (`results/gpu/vv_report_gpu_full_mixed.json`): all gates pass.
 G3 gives the float64 errors and orders (HLL-MUSCL p = 1.00). G5 Thacker now runs with the fine 1e-5 m film thresholds
