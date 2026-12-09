@@ -3,7 +3,7 @@
  "device": "cpu",
  "gates": {
   "G1_lake_at_rest": {
-   "name": "Lake at rest over rough bed with emerged island (float32)",
+   "name": "Lake at rest over rough bed with emerged island (mixed precision)",
    "status": "PASS",
    "q_tol": 4.306880552173167e-06,
    "criterion": "max|q| <= 10 eps h_max sqrt(g h_max) and max|d eta| <= 10 eps (round-off) for all 4 generated solvers",
@@ -37,7 +37,7 @@
      "dry_cells": 26
     }
    ],
-   "wall_s": 7.78
+   "wall_s": 3.38
   },
   "G2_mass_wetdry": {
    "name": "Mass conservation, closed bowl with moving shorelines",
@@ -46,7 +46,7 @@
    "rel_mass_drift": 8.844003677229115e-12,
    "min_h": 0.0,
    "steps": 1100,
-   "wall_s": 3.69
+   "wall_s": 3.66
   },
   "G3_dambreak": {
    "name": "Dam break: Ritter (dry bed) and Stoker (wet bed, shock) vs exact Riemann solutions",
@@ -3813,7 +3813,7 @@
     "ritter_dry": 0.000620845576055486,
     "stoker_wet": 0.0006617580338309217
    },
-   "wall_s": 7.27
+   "wall_s": 7.19
   },
   "G4_bump": {
    "name": "Steady subcritical flow over a bump (Bernoulli exact)",
@@ -5880,7 +5880,7 @@
      }
     }
    ],
-   "wall_s": 111.99
+   "wall_s": 114.78
   },
   "G5_thacker": {
    "name": "Thacker planar surface in a paraboloid (2-D moving wet/dry shoreline)",
@@ -6560,7 +6560,7 @@
     ],
     "period_s": 4.485701465466374
    },
-   "wall_s": 8.77
+   "wall_s": 7.64
   },
   "G6_mms_order": {
    "name": "Method of manufactured solutions (source derived symbolically from the DSL)",
@@ -6647,7 +6647,7 @@
     "199 ops",
     "199 ops"
    ],
-   "wall_s": 19.84
+   "wall_s": 14.06
   },
   "G7_normal_depth": {
    "name": "Manning uniform flow (friction source vs normal depth)",
@@ -6655,7 +6655,7 @@
    "criterion": "|h - h_n|/h_n < 1% over the middle half of the reach",
    "h_normal": 1.468556805589356,
    "max_rel_dev": 0.002208816116038178,
-   "wall_s": 19.37
+   "wall_s": 18.54
   },
   "G8_adjoint": {
    "name": "Reverse-mode adjoint through generated Warp kernels (wp.Tape) vs central FD",
@@ -6665,7 +6665,7 @@
    "dLdn_fd": -1.0812509572133422,
    "rel_err": 0.00028725192791677324,
    "steps": 120,
-   "wall_s": 0.58
+   "wall_s": 0.54
   },
   "G9_performance": {
    "name": "Throughput (2nd-order HLL, SSP-RK2)",
@@ -6673,13 +6673,13 @@
    "device": "cpu",
    "cells": 65536,
    "steps": 100,
-   "seconds": 1.1556611061096191,
-   "cell_updates_per_s": 5670866.628073892,
-   "wall_s": 1.7
+   "seconds": 1.1253812313079834,
+   "cell_updates_per_s": 5823448.816880504,
+   "wall_s": 1.65
   }
  },
  "precision": "mixed",
- "total_wall_s": 181.0,
+ "total_wall_s": 171.4,
  "platform": {
   "python": "3.13.16",
   "warp": "1.20.0",

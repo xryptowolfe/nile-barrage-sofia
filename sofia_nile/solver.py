@@ -233,8 +233,8 @@ class SWESolver:
     def run_until(self, t_end, chunk=200, max_steps=10**8, callback=None):
         # the clock lives on the device in the solver precision: compare against the target rounded to that
         # precision with a few-ulp tolerance, otherwise a target float32 cannot represent is never "reached"
-        if self.mixed:     # float64 clock; the last step is a float32 dt, so allow a microsecond-scale remainder
-            self.t_end, tol = float(t_end), 1e-3
+        if self.mixed:     # float64 clock; the last, clipped step is a float32 dt, which leaves a remainder of at most
+            self.t_end, tol = float(t_end), 1e-6     # ~3e-7 s even at dt ~ 5 s (and ~1e-12 s at dt ~ 4e-5 s)
         else:
             self.t_end = float(self.npt(t_end))
             tol = 4.0 * float(np.spacing(self.npt(max(1.0, abs(self.t_end)))))
