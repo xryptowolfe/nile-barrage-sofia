@@ -74,25 +74,33 @@ at the rim are what limit its accuracy (see the GPU verification section below).
   mostly undo the micro shifts back to the tier-1 sites at 54 and 854 km. The list stays in the sealed file
   for the record, but it is not an independent prediction.
 
-## Study status (final, 2026-12-08)
+## Study status (final, 2026-12-09)
 
 **Done**
 * **Blind test.** Sealed before the ground truth was read, unblinded, and scored against random and
   regular-spacing nulls.
-* **Verification.** 8/8 graded gates on CPU (quick level) and on a T4 (full level, float64). The float32 floor
-  failures are kept on record.
-* **Assiut reach.** Grid convergence on CPU (212/150/106 m) and on the T4 (106/75/53 m). The pool level
-  converges to ±1.9 mm.
+* **Verification.** 8/8 graded gates on CPU (quick level) and on a T4 (full level) in float64 and in mixed
+  precision, the production setting. The float32 floor failures are kept on record.
+* **Mixed precision.** Long float32 runs lost water to rounding (at 150 m about 155 of 700 m³/s, see
+  [`results/diag/`](results/diag/README.md)). Every terrain run is now mixed precision and closes its water
+  balance to 1e-7 or better.
+* **Assiut reach.** Grid convergence on CPU (212/150/106 m) and on the T4 (106/75/53 m). Every grid is steady.
+  The pool level converges (GCI ±1.3 cm on CPU; under 1 mm from 75 to 53 m on the T4).
+* **Whole river steady at 75 m.** Warm-started from a steady 150 m run, steady after 660 h: inflow = outflow
+  within 1 % in all five scenarios.
 * **Transients.** 96 h at 150 m for four scenarios.
-* **Forecast.** A post-hoc forecast of an unbuilt fifth site, checked in the 2-D simulation: +683 km²
+* **Forecast.** A post-hoc forecast of an unbuilt fifth site, checked in the steady 2-D simulation: +707 km²
   simulated against +702 km² forecast.
 * **GPU results.** Every Colab run is in `results/gpu/`, indexed in [`results/gpu/README.md`](results/gpu/README.md).
 
 **Open (reported, not hidden)**
-* **No steady state on the whole river.** The 75 m run had not reached one after 288 h: 42–44 % of the inflow
-  was still being stored. Next step: start from a 2-D state or run longer.
-* **Backwater length.** It is not grid-converged on the Assiut reach, and no grid there met the 1 %
-  inflow/outflow criterion.
+* **Level criterion on the whole river.** The 75 m run meets the 1 % inflow/outflow criterion, but the natural
+  run still moves up to 5 cm over its last 12 h at one or more cells, so the < 1 cm per 6 h level criterion is
+  not met everywhere.
+* **Backwater length.** It is not grid-converged on the Assiut reach: it shrinks as the channel gets more
+  cells across. Read it as ±10 km or so.
+* **Inflow reading.** The 150 m sealed scenarios read about 712 m³/s at the inflow face instead of 700 (about
+  702 at 75 m). Not yet explained; it is a 1–2 % effect on a coarse grid.
 * **Misses.** Esna and the Delta barrage are missed. The model has no bifurcation term.
 
 ## Pipeline
@@ -151,9 +159,14 @@ unedited in `results/gpu/vv_report_gpu_full_run1.json`. The failures and their c
 | G8 | adjoint gradient vs finite differences: 0.03 % |
 | G9 | throughput (information only, not graded): 380 M cell-updates/s |
 
-The float32 report (`vv_report_gpu_full.json`) keeps its G4/G5/G6 failures as the honest record of float32's floor. The
-production terrain runs stay float32: their errors are centimetres, far above that floor. Throughput on the T4
-(float32, 2nd-order HLL, 4.2 M cells) is **353–380 M cell-updates/s**, about 60× the single-thread CPU.
+The float32 report (`vv_report_gpu_full.json`) keeps its G4/G5/G6 failures as the honest record of float32's floor.
+
+**Mixed precision passes 8/8 at the full level on the T4** (`vv_report_gpu_full_mixed.json`, 183 s). The
+arrays stay float32, plus a float32 remainder on the water level; the two are combined in float64 at every
+update, and the clock is float64. This is the production setting. Its first run failed G5 because it still
+used the float32 1 mm film thresholds (`vv_report_gpu_full_mixed_v1.json`, kept); a later run failed G3
+because `run_until` stopped up to 25 steps early (1 ms tolerance, now 1 µs). Throughput on the T4
+(2nd-order HLL, 4.2 M cells) is **353–380 M cell-updates/s**, about 60× the single-thread CPU.
 
 ### Real-terrain simulation
 
@@ -172,48 +185,56 @@ production terrain runs stay float32: their errors are centimetres, far above th
   * curvature metric terms are neglected (|κn| p99 ≈ 0.46 on wet cells);
   * at 106–212 m the channel is only 2–9 cells wide, so 2-D levels sit above the 1-D backwater.
 
-* **Results** (Assiut reach, Q = 700 m³/s, design pool 50.10 m):
+* **Results** (Assiut reach, Q = 700 m³/s, design pool 50.10 m, mixed precision):
 
   | Grids | Pool (coarse → fine) | Order p | GCI (fine grid) | Backwater length |
   |---|---|---:|---:|---|
-  | CPU 212 / 150 / 106 m | 50.668 → 50.554 → 50.529 m | 4.3 | ±1.1 cm | 95.9 → 93.3 → 82.5 km: not asymptotic |
-  | T4 106 / 75 / 53 m | 50.471 → 50.490 → 50.494 m | 4.1 | ±1.9 mm | 78.8 → 76.5 → 71.0 km: not asymptotic |
+  | CPU 212 / 150 / 106 m | 50.681 → 50.528 → 50.498 m | 4.7 | ±1.3 cm | 96.1 → 92.8 → 80.5 km: not asymptotic |
+  | T4 106 / 75 / 53 m | 50.491 → 50.479 → 50.479 m | oscillatory | – | 79.6 → 74.5 → 68.5 km: not asymptotic |
 
-  * The pool level converges, to within millimetres on the finest grids.
+  * Every grid meets the steady criterion (levels < 1 cm per 6 h, inflow = outflow within 1 %), and the
+    water-balance audit closes to about 1e-8. The earlier float32 ladders lost 2–4 % of their water and met it
+    on no grid.
+  * On CPU the pool converges monotonically (order 4.7, GCI ±1.3 cm). On the T4 it changes by 12 mm from 106
+    to 75 m and by under 1 mm from 75 to 53 m; the sign changes, so no order is fitted there. The two 106 m
+    runs agree to 7 mm (50.498 against 50.491 m).
   * The backwater length does not converge yet. It shrinks as the channel gets more cells across.
-  * None of the grids meets the strict steady criterion. Levels settle to < 1 mm per 6 h, but inflow and
-    outflow still differ by 1–5 %.
-  * The two 106 m runs differ by 6 cm because they reach 106 m by different paths: the CPU run is sequenced
-    from 150 m, the T4 run starts at 106 m and runs 336 h. That is a measure of how far from steady the runs
-    still are.
+  * The 2-D pool sits about 0.4 m above the 1-D design level: the 2-D surface itself sits above the 1-D
+    backwater on these narrow (2–9 cell) channels.
 * **Transient pools** at 150 m, 96 h after closing the gates. Design pool vs simulated pool:
 
   | Site | Design pool | Simulated pool |
   |---|---:|---:|
-  | Esna | 77.82 m | 77.92 m |
-  | Nag Hammadi | 65.87 m | 65.53 m |
+  | Esna | 77.82 m | 77.93 m |
+  | Nag Hammadi | 65.87 m | 65.54 m |
   | Assiut | 50.10 m | 49.86 m |
   | Forecast site, 830 km | 23.04 m | 22.93 m |
 
-  Heads are 3.9–5.0 m and backwaters run 44–95 km.
-* **Whole river at 75 m on the T4** (`results/gpu/steady_75.json`). The run used 11,694 × 53 cells and five
-  scenarios batched on one GPU, for 288 simulated hours (536,800 steps, 86 min at 323 M cell-updates/s).
-  **It did not reach a steady state.**
-  * At 288 h every scenario, including the natural river with no barrages, still stores 42–44 % of the
-    inflow. Levels still rise by up to 3 cm a day.
-  * The barrage pools are already at or above design. Nag Hammadi and Assiut are within 0.03 m and Esna is
-    0.19 m high.
-  * Command areas computed from the simulated water surface come within 0.5 % of those from the design levels
-    in every scenario.
-  * Adding the forecast site at 830 km raises the simulated command area by **683 km²**, against 702 km² from
+  Heads are 3.9–5.0 m and backwaters run 44–98 km. All four runs are mixed precision and close their water
+  balance to 1e-9. After 96 h the river is still filling from its 1-D start (it needs over 1,000 h), so these
+  are a snapshot of filling, read against the natural run at the same moment; the steady pools are below.
+* **Whole river at 75 m on the T4** (`results/gpu/steady_75_mixed.json` + `steady_75_mixed_cont.json`), mixed
+  precision, five scenarios batched on one GPU:
+  * A 150 m run (157,869 cells) from the natural 1-D state reached steady in 1,080 simulated hours (47 min);
+    `results/gpu/steady_150_mixed.json`.
+  * Its water surface seeded the 75 m grid (11,694 × 53 cells). The prolongation interpolates the water level
+    and the velocities (not depth or discharge), keeps dry cells dry, and resets the clock and the budgets.
+  * The 75 m grid ran 660 h in two legs (432 h + 228 h; the first stopped at its wall-time cap), 1,262,400
+    steps in 203 min at 321 M cell-updates/s. **It is steady**: inflow = outflow within 0.6–0.9 % in every
+    scenario, and the water-balance audit closes to 3e-7.
+  * Pools sit 0.27–0.53 m above their 1-D design levels (real barrages +0.27 / +0.38 / +0.34 m). The natural
+    2-D surface sits 1.00 m RMS above the 1-D profile too, so this is the 2-D model's own level, not an effect
+    of the barrages.
+  * Command areas from the simulated surface are 2.2–2.6 % above those from the design levels.
+  * Adding the forecast site at 830 km raises the simulated command area by **707 km²**, against 702 km² from
     the post-hoc forecast.
 
-  Backwater lengths and levels between the barrages are not final while the river is still filling. The 2-D
-  surface sits 0.24 m RMS above the 1-D starting state, so the likely cause is that the whole river has to fill
-  to the 2-D model's own equilibrium. That is not yet confirmed. Starting from a 2-D state, or running longer,
-  is the next step.
-* **Where the water goes** (`scripts/diag_storage.py`). After 96 h the whole river is still filling its own
-  channel, at about 350 m³/s. Overbank storage is under 1 m³/s, on 4.7 km² of wet land. An earlier guess that
+  The earlier float32 run (`steady_75.json`, superseded) seemed to store 42–44 % of the inflow after 288 h.
+  Most of that was the float32 leak; the rest was real but slow filling to the 2-D surface, which takes over
+  1,000 h from a 1-D start. On the 75 m grid the warm-started river first drained a little (outflow up to
+  15 % above inflow, from km 500–932) before settling.
+* **Where the water goes** (`scripts/diag_storage.py`, float32 era). After 96 h the whole river is still
+  filling its own channel, at about 350 m³/s. Overbank storage is under 1 m³/s, on 4.7 km² of wet land. An earlier guess that
   water was leaking onto the floodplain was wrong.
 
 ### Corrections to the original project (`scripts/audit_original_claim.py`)
@@ -241,10 +262,10 @@ bash scripts/fetch_dem90.sh && python scripts/build_corridor.py      # public GL
 python scripts/run_siting_blind.py                                   # predict + seal (no ground truth)
 python scripts/unblind_evaluate.py                                   # verify seal, unblind, score
 python scripts/run_nile_reach.py strip --grids "212.1,212.1;150,150;106.1,106.1"
-for s in natural ground_truth sealed_macro; do
+for s in natural ground_truth sealed_macro gt_plus_speculative; do
   python scripts/run_nile_reach.py transient --ds 150 --dn 150 --scen $s --out results/reach/transient_150_$s.json
 done
-python scripts/run_nile_reach.py gci --out results/reach/gci_assiut.json
+python scripts/run_nile_reach.py gci --hours-fine 336 --out results/reach/gci_assiut_mixed.json
 python scripts/build_web_data.py
 python scripts/make_readme_media.py                                  # README GIFs / figures
 python scripts/make_video.py                                         # film (pip install -e ".[video]"; fetches EOX tiles; muxes the score from make_music.py)
@@ -255,7 +276,12 @@ embedded, so the notebook needs no clone or upload. Open it on a GPU runtime and
 * the full verification level, in float64 and float32;
 * the corridor build from public AWS open data;
 * the 106/75/53 m convergence ladder;
-* a 75 m full-river run towards steady state, with command areas (288 h; not yet steady).
+* a 75 m full-river run with command areas (the original 288 h float32 run).
+
+`--mixed` writes `colab/nile_sofia_mixed.ipynb`, the production batch: the full verification level in mixed
+precision, the 106/75/53 m ladder, the 150 m five-scenario run to steady, and the 75 m run warm-started from
+it (if it stops at its wall-time cap, rerun it with `--warm-from results/gpu/steady_75_mixed_state.npz`).
+`scripts/colab_mixed_batch.sh` runs the same steps detached under `nohup`, which survives Colab kernel resets.
 
 Each cell prints a `@@TAG@@{json}@@END@@` summary. These summaries are copied into `results/gpu/`.
 `--vv-only` writes a short notebook with just the two verification runs.

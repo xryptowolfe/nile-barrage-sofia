@@ -121,6 +121,7 @@ G3 gives the float64 errors and orders (HLL-MUSCL p = 1.00). G5 Thacker now runs
 (as in float64; float32 needs 1e-3 m and floors at ~3e-4 m, which is why G5 fails in the float32 full run):
 order 0.92, mass to 4e-10.
 
-Remaining: make mixed the production default (all reach scripts and the notebook), re-run the long runs that used
-float32 (steady_75; check the 115 km convergence residuals), warm-start 75 m from a converged 150 m state, then
-update the page.
+Done (2026-12-09): mixed is the production default everywhere except the adjoint gate (pinned to float32).
+The long runs were repeated in mixed on the T4: the Assiut ladder (`results/gpu/gci_assiut_mixed.json`, all
+grids steady), a 150 m five-scenario donor run to balance < 1 % (1,080 h), and the 75 m run warm-started from it
+(432 h + 228 h to balance < 1 %). See `results/gpu/README.md`.

@@ -48,8 +48,8 @@ def load(n):
 S, T = load("site.json"), load("transient.json")
 F64 = json.load(open(os.path.join(RES, "gpu", "vv_report_gpu_full_f64.json")))
 F32 = json.load(open(os.path.join(RES, "gpu", "vv_report_gpu_full.json")))
-ST75 = json.load(open(os.path.join(RES, "gpu", "steady_75.json")))
-GCI = json.load(open(os.path.join(RES, "gpu", "gci_assiut_fine.json")))
+ST75 = load("checks.json")["steady75"]  # mixed precision: 150 m donor + two 75 m legs, joined by build_web_data.py
+GCI = json.load(open(os.path.join(RES, "gpu", "gci_assiut_mixed.json")))
 
 # ------------------------------------------------------------------ geography
 ML = S["lines"]["main"]
@@ -622,21 +622,25 @@ def sc_gpu(n):
     sc = ST75["scenarios"]
     fig = plt.figure(figsize=(19.2, 10.8))
     fig.text(0.06, 0.9, "On the GPU: the whole river at 75 m", fontsize=40, weight="bold")
-    stats = [(f"{ST75['cell_updates_per_s'] / 1e6:.0f} M", f"cell updates / s, this run, one T4 (G9 benchmark peak {F64['gates']['G9_performance']['cell_updates_per_s'] / 1e6:.0f} M)"), ("8 / 8", "graded verification gates in float64"),
-             ("0.62 M × 5", "cells × scenarios batched, 288 simulated hours"), ("±1.9 mm", "pool-level grid convergence (106/75/53 m)")]
+    q = GCI["gci_pool"]
+    stats = [(f"{ST75['cell_updates_per_s'] / 1e6:.0f} M", f"cell updates / s, this run, one T4, mixed precision"), ("8 / 8", "graded verification gates, float64 and mixed precision"),
+             ("0.62 M × 5", f"cells × 5 scenarios, {ST75['hours']:.0f} h after a 150 m warm start"), (f"{abs(q['f_fine'] - q['f_medium']) * 1000:.1f} mm", "pool level, 75 m vs 53 m grid (Assiut reach)")]
     for j, (a, b) in enumerate(stats):
         fig.text(0.06, 0.74 - j * 0.155, a, fontsize=52, weight="bold", color=["#4fb3e0", "#8fc35b", "#f0f5f7", "#e3b558"][j])
         fig.text(0.06, 0.70 - j * 0.155, b, fontsize=20, color="#b8c9d0")
-    ax = fig.add_axes([0.52, 0.18, 0.44, 0.6])
+    ax = fig.add_axes([0.56, 0.18, 0.40, 0.6])
     names = {"natural": ("natural", "#f0f5f7"), "ground_truth": ("real barrages", "#4fb3e0"), "sealed_macro": ("sealed", "#ff62b0"), "gt_plus_speculative": ("real + forecast", "#e3b558")}
     ls = {}
     for k, (lab, c) in names.items():
         ls[k], = ax.plot([], [], color=c, lw=3.5, label=lab)
-    ax.axhline(1, color="#8fc35b", ls="--", lw=2); ax.text(285, 3, "1 % steady criterion", ha="right", color="#8fc35b", fontsize=18)
-    ax.set_xlim(0, 290); ax.set_ylim(0, 60); ax.set_xlabel("simulated hours"); ax.set_ylabel("inflow still stored (%)")
-    ax.legend(frameon=False, fontsize=17, loc="center right")
-    fig.text(0.52, 0.84, "Honest result: not steady yet", fontsize=28, weight="bold", color="#e3b558")
-    fig.text(0.52, 0.80, "42–44 % of the inflow is still being stored at 288 h, natural river included.", fontsize=19, color="#b8c9d0")
+    T = ST75["hours"]; t1 = ST75["legs"][0]["hours"]
+    ax.axhline(1, color="#8fc35b", ls="--", lw=2); ax.text(T * 0.02, 1.35, "1 % steady criterion", ha="left", color="#8fc35b", fontsize=18)
+    ax.axvline(t1, color="#7d8f97", ls=":", lw=1.5); ax.text(t1 - 6, 15, "restart", ha="right", color="#7d8f97", fontsize=15)
+    ax.set_xlim(0, T * 1.01); ax.set_ylim(0, 16); ax.set_xlabel("simulated hours at 75 m"); ax.set_ylabel("|inflow − outflow| / inflow (%)")
+    ax.legend(frameon=False, fontsize=17, loc="upper right")
+    bal = [ST75["scenarios"][k]["steady_hist"][-1]["balance_rel"] * 100 for k in ST75["scenarios"]]
+    fig.text(0.56, 0.84, "Steady: inflow = outflow within 1 %", fontsize=28, weight="bold", color="#8fc35b")
+    fig.text(0.56, 0.80, f"Every scenario ends at {min(bal):.1f}–{max(bal):.1f} %; water balance audited to {max(abs(ST75['scenarios'][k]['steady_hist'][-1]['closure_rel']) for k in ST75['scenarios']):.0e}.", fontsize=19, color="#b8c9d0")
     for i in range(n):
         f = min(1, i / (n * 0.6))
         for k in names:

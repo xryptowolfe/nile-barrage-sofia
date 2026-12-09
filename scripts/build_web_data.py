@@ -176,7 +176,15 @@ def transient_data():
             "sites": {k: T[k]["sites"][k] for k in SC},
             "pools": pools, "flows": flows, "grid": nat["grid"], "Q": nat["Q"],
             "wall_s": {k: r(v["wall_s"], 0) for k, v in T.items()}, "steps": nat["steps"],
-            "budget": {k: v["budget_m3"] for k, v in T.items()}, "volume": {k: v["volume_m3"] for k, v in T.items()}}
+            "budget": {k: v["budget_m3"] for k, v in T.items()}, "volume": {k: v["volume_m3"] for k, v in T.items()},
+            "closure": {k: closure(v) for k, v in T.items()}}
+
+
+def closure(run):
+    """|dV - integral(Qin - Qout)| / integral(Qin) over the whole run."""
+    v = [x[0] if isinstance(x, list) else x for x in run["volume_m3"]]
+    b = run["budget_m3"][0]
+    return float(abs((v[-1] - v[0]) - sum(b)) / abs(b[0]))
 
 
 def strip_windows(windows=(("nag_hammadi", 285.0, 365.0), ("assiut", 455.0, 548.0))):
@@ -210,6 +218,30 @@ def strip_windows(windows=(("nag_hammadi", 285.0, 365.0), ("assiut", 455.0, 548.
     return out
 
 
+def steady75_data():
+    """Mixed-precision whole-river run: 150 m donor, then two 75 m legs (warm start, continuation).
+    Profiles and final fields come from the last leg; the balance history is joined on one time axis."""
+    legs = [p for p in ("gpu/steady_75_mixed.json", "gpu/steady_75_mixed_cont.json") if os.path.exists(os.path.join(RES, p))]
+    if not legs:
+        return None
+    L = [load(p) for p in legs]
+    out = dict(L[-1])
+    t0, wall, steps, hist = 0.0, 0.0, 0, {k: [] for k in out["scenarios"]}
+    for d in L:
+        for k in hist:
+            hist[k] += [dict(h, t_h=h["t_h"] + t0) for h in d["scenarios"][k]["steady_hist"]]
+        t0 += d["hours"]; wall += d["wall_s"]; steps += d["steps"]
+    out["scenarios"] = {k: dict(v, steady_hist=hist[k]) for k, v in out["scenarios"].items()}
+    out.update(hours=t0, wall_s=wall, steps=steps, legs=[{"hours": d["hours"], "stop": d["stop"], "wall_s": d["wall_s"]} for d in L])
+    dp = os.path.join(RES, "gpu", "steady_150_mixed.json")
+    if os.path.exists(dp):
+        D = load("gpu/steady_150_mixed.json")
+        out["donor"] = {"ds": 150, "hours": D["hours"], "stop": D["stop"], "wall_s": D["wall_s"], "cells": D["grid"]["ns"] * D["grid"]["nn"],
+                        "balance_rel": {k: v["steady_hist"][-1]["balance_rel"] for k, v in D["scenarios"].items()},
+                        "rms_2d_minus_1d_m": {k: v["rms_2d_minus_1d_m"] for k, v in D["scenarios"].items()}}
+    return out
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     json.dump(site_data(), open(os.path.join(OUT, "site.json"), "w"))
@@ -223,9 +255,12 @@ def main():
     if sw:
         json.dump(sw, open(os.path.join(OUT, "strips.json"), "w"))
     extra = {}
-    for name, p in (("gci", "reach/gci_assiut.json"), ("gci_gpu", "gpu/gci_assiut_fine.json"), ("steady75", "gpu/steady_75.json"), ("audit", "audit/original_claim_null.json")):
+    for name, p in (("gci", "reach/gci_assiut_mixed.json"), ("gci_gpu", "gpu/gci_assiut_mixed.json"), ("audit", "audit/original_claim_null.json")):
         if os.path.exists(os.path.join(RES, p)):
             extra[name] = load(p)
+    st = steady75_data()
+    if st:
+        extra["steady75"] = st
     cmd = os.path.join(RES, "reach", "command_sim.json")
     if os.path.exists(cmd):
         extra["command"] = json.load(open(cmd))
