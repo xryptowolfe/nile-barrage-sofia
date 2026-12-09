@@ -56,7 +56,7 @@ def gate_lake_at_rest(nx=96, ny=72, steps=600):
     q_tol = 10.0 * eps * hmax * np.sqrt(9.81 * hmax)
     e_tol = 10.0 * eps * 1.0
     ok = all(r["max_abs_q"] <= q_tol and r["max_abs_deta"] <= max(e_tol, 1e-12) for r in rows)
-    return {"name": f"Lake at rest over rough bed with emerged island ({'float64' if s.precision == 'f64' else 'float32'})",
+    return {"name": f"Lake at rest over rough bed with emerged island ({ {'f64': 'float64', 'mixed': 'mixed precision'}.get(s.precision, 'float32') })",
             "status": "PASS" if ok else "FAIL", "q_tol": q_tol,
             "criterion": "max|q| <= 10 eps h_max sqrt(g h_max) and max|d eta| <= 10 eps (round-off) for all 4 generated solvers",
             "rows": rows}
@@ -163,8 +163,10 @@ def gate_thacker(Ns=(50, 100, 200), periods=1.0):
         # float64, 2026-12-08: L1 3.96e-4, 3.06e-4, 3.03e-4, 3.13e-4 at N = 100..800).  That floor is a
         # modelling parameter, reported separately; the gate tests the discretisation.
         from . import solver as _sv
-        thr = 1e-5 if _sv.DEFAULT_PRECISION == "f64" else 1e-3      # f32 = production thresholds (10 um films
-        s = SWESolver(zb, dx, dx, n=0.0, order=2, scheme="hll", h_dry=thr, eps_h=thr)   # lose mass to round-off)
+        # f32 keeps the production thresholds (10 um films lose mass to float32 round-off); mixed carries the
+        # level as hi + lo and conserves mass like f64, so it uses the fine thresholds too
+        thr = 1e-5 if _sv.DEFAULT_PRECISION in ("f64", "mixed") else 1e-3
+        s = SWESolver(zb, dx, dx, n=0.0, order=2, scheme="hll", h_dry=thr, eps_h=thr)
         s.set_state(zb + h0, h0 * u0, h0 * v0)
         m0 = s.mass()[0]
         tt = periods * T

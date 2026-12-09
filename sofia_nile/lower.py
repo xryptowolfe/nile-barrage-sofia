@@ -463,6 +463,18 @@ _MIXED_EDITS = [
      "+ wp.float64(1.0 - alpha) * e_s\n"),
     ("    e_n = wp.max(e_n, zc)\n    if e_n - zc < 1.0e-6:",
      "    e_n = wp.max(e_n, wp.float64(zc))\n    if e_n - wp.float64(zc) < wp.float64(1.0e-6):"),
+    # the clock in float64 too: at t ~ 3e6 s (900 h) a float32 clock rounds every t += dt by up to 0.125 s against
+    # dt ~ 5 s, so time and every rate computed as volume / elapsed time drift by percent
+    ("                  dt_arr: wp.array(dtype=float), t_arr: wp.array(dtype=float),\n                  alpha",
+     "                  dt_arr: wp.array(dtype=float), t_arr: wp.array(dtype=wp.float64),\n                  alpha"),
+    ("t_arr[1] + toff * dt, g)", "wp.float32(t_arr[1]) + toff * dt, g)"),
+    ("def dt_kernel(smax: wp.array(dtype=float), dt_arr: wp.array(dtype=float), t_arr: wp.array(dtype=float),\n"
+     "              cfl: float, dt_max: float, t_end: float):",
+     "def dt_kernel(smax: wp.array(dtype=float), dt_arr: wp.array(dtype=float), t_arr: wp.array(dtype=wp.float64),\n"
+     "              cfl: float, dt_max: float, t_end: wp.float64):"),
+    ("    dt = wp.min(dt, wp.max(t_end - t_arr[0], 0.0))\n",
+     "    dt = wp.min(dt, wp.float32(wp.max(t_end - t_arr[0], wp.float64(0.0))))\n"),
+    ("    t_arr[0] = t_arr[0] + dt\n", "    t_arr[0] = t_arr[0] + wp.float64(dt)\n"),
     ("    eta_out[b, i, j] = e_n\n",
      "    e_hi = wp.float32(e_n)\n    eta_out[b, i, j] = e_hi\n"
      "    eta_out_lo[b, i, j] = wp.float32(e_n - wp.float64(e_hi))\n"),
@@ -474,7 +486,7 @@ def to_mixed(src: str) -> str:
     level update in float64. Every other kernel reads only the hi part (off by at most half an ulp), so fluxes
     and speed are unchanged; the stored state is exact to ~1e-13 m and mass is conserved to float64 round-off."""
     for old, new in _MIXED_EDITS:
-        if "S[0]" in old and "mms_source(" not in src:     # MMS source term is only emitted for MMS gates
+        if ("S[0]" in old or "toff * dt, g)" in old) and "mms_source(" not in src:   # MMS-only lines
             continue
         if src.count(old) != 1:
             raise RuntimeError(f"mixed-precision edit does not match exactly once: {old[:60]!r}")

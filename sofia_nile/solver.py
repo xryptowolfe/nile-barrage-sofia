@@ -112,7 +112,7 @@ class SWESolver:
         self.fy = wp.zeros(sh, dtype=V, device=dev)
         self.smax = wp.zeros(1, dtype=R, device=dev)
         self.dt_arr = wp.zeros(1, dtype=R, device=dev)
-        self.t_arr = wp.zeros(2, dtype=R, device=dev)
+        self.t_arr = wp.zeros(2, dtype=wp.float64 if self.precision == "mixed" else R, device=dev)
         self.budget = wp.zeros((self.B, 4), dtype=wp.float64, device=dev)
         self.t_end = 1e30
         self.steps = 0
@@ -233,8 +233,11 @@ class SWESolver:
     def run_until(self, t_end, chunk=200, max_steps=10**8, callback=None):
         # the clock lives on the device in the solver precision: compare against the target rounded to that
         # precision with a few-ulp tolerance, otherwise a target float32 cannot represent is never "reached"
-        self.t_end = float(self.npt(t_end))
-        tol = 4.0 * float(np.spacing(self.npt(max(1.0, abs(self.t_end)))))
+        if self.mixed:     # float64 clock; the last step is a float32 dt, so allow a microsecond-scale remainder
+            self.t_end, tol = float(t_end), 1e-3
+        else:
+            self.t_end = float(self.npt(t_end))
+            tol = 4.0 * float(np.spacing(self.npt(max(1.0, abs(self.t_end)))))
         t0 = _time.time()
         while self.steps < max_steps:
             self.advance(chunk)
