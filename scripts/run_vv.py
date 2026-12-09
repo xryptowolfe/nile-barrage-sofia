@@ -14,7 +14,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--level", default="quick", choices=["quick", "full"])
     ap.add_argument("--out", default=os.path.join(ROOT, "results", "vv"))
-    ap.add_argument("--precision", default="f32", choices=["f32", "f64"],
+    ap.add_argument("--precision", default="f32", choices=["f32", "mixed", "f64"],
                     help="f64 verifies the same generated kernels below the float32 round-off floor")
     a = ap.parse_args()
     import warp as wp
@@ -30,7 +30,7 @@ def main():
                        "gpu": (wp.get_device("cuda:0").name if wp.is_cuda_available() else None)}
     dev = "gpu" if wp.is_cuda_available() else "cpu"
     os.makedirs(a.out, exist_ok=True)
-    p = os.path.join(a.out, f"vv_report_{dev}_{a.level}{'_f64' if a.precision == 'f64' else ''}.json")
+    p = os.path.join(a.out, f"vv_report_{dev}_{a.level}{'' if a.precision == 'f32' else '_' + a.precision}.json")
     with open(p, "w") as fh:
         json.dump(rep, fh, indent=1, default=float)
     bad = [k for k, g in rep["gates"].items() if g["status"] == "FAIL"]

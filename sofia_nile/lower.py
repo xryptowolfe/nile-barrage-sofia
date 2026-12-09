@@ -445,11 +445,49 @@ def to_float64(src: str) -> str:
     return "\n".join(out) + "\n"
 
 
+# float32 state with a float32 remainder for the water level, combined in float64 inside the update only.
+# eta is an absolute level (20-90 m on the Nile), where half a float32 ulp (2-4 um) exceeds the per-step change
+# dt * div(q) in slowly filling reaches; plain float32 rounds those changes away, losing mass and stalling fronts.
+_MIXED_EDITS = [
+    ("                  budget: wp.array2d(dtype=wp.float64)):",
+     "                  budget: wp.array2d(dtype=wp.float64),\n"
+     "                  eta0_lo: wp.array3d(dtype=float), eta_lo: wp.array3d(dtype=float),\n"
+     "                  eta_out_lo: wp.array3d(dtype=float)):"),
+    ("    e_s = ec - dt * dmass\n",
+     "    e_s = wp.float64(ec) + wp.float64(eta_lo[b, i, j]) - wp.float64(dt * dmass)\n"),
+    ("    e_s = e_s + dt * S[0]", "    e_s = e_s + wp.float64(dt * S[0])"),
+    ("    e_s = wp.max(e_s, zc)\n    h_s = e_s - zc\n",
+     "    e_s = wp.max(e_s, wp.float64(zc))\n    h_s = wp.float32(e_s - wp.float64(zc))\n"),
+    ("    e_n = alpha * eta0[b, i, j] + (1.0 - alpha) * e_s\n",
+     "    e_n = wp.float64(alpha) * (wp.float64(eta0[b, i, j]) + wp.float64(eta0_lo[b, i, j])) "
+     "+ wp.float64(1.0 - alpha) * e_s\n"),
+    ("    e_n = wp.max(e_n, zc)\n    if e_n - zc < 1.0e-6:",
+     "    e_n = wp.max(e_n, wp.float64(zc))\n    if e_n - wp.float64(zc) < wp.float64(1.0e-6):"),
+    ("    eta_out[b, i, j] = e_n\n",
+     "    e_hi = wp.float32(e_n)\n    eta_out[b, i, j] = e_hi\n"
+     "    eta_out_lo[b, i, j] = wp.float32(e_n - wp.float64(e_hi))\n"),
+]
+
+
+def to_mixed(src: str) -> str:
+    """float32 module whose update_kernel carries the water level as hi + lo (two float32 arrays) and does the
+    level update in float64. Every other kernel reads only the hi part (off by at most half an ulp), so fluxes
+    and speed are unchanged; the stored state is exact to ~1e-13 m and mass is conserved to float64 round-off."""
+    for old, new in _MIXED_EDITS:
+        if "S[0]" in old and "mms_source(" not in src:     # MMS source term is only emitted for MMS gates
+            continue
+        if src.count(old) != 1:
+            raise RuntimeError(f"mixed-precision edit does not match exactly once: {old[:60]!r}")
+        src = src.replace(old, new)
+    return src
+
+
 def generate_module(law: Law, scheme: str = "hll", order: int = 2, limiter: str = "minmod",
                     mms_source=None, h_dry: float = 1e-3, eps_h: float = 1e-3, precision: str = "f32"):
     """Lower `law` into a Warp module; returns (imported module, path, stats).
-    precision: 'f32' (production) or 'f64' (verification below the float32 round-off floor)."""
-    if precision not in ("f32", "f64"):
+    precision: 'f32', 'mixed' (float32 fluxes, float32 hi + lo water level updated in float64; mass-conservative
+    on long runs) or 'f64' (verification below the float32 round-off floor)."""
+    if precision not in ("f32", "mixed", "f64"):
         raise ValueError(precision)
     args = ["etaL", "hL", "uL", "vL", "etaR", "hR", "uR", "vR", "g"]
     fx_src, nx_ops = emit_func("hydro_flux_x", args, numerical_flux(law, "x", scheme), prefix="ax")
@@ -465,7 +503,7 @@ def generate_module(law: Law, scheme: str = "hll", order: int = 2, limiter: str 
                      "    e_s = e_s + dt * S[0]\n    mx_s = mx_s + dt * S[1]\n    my_s = my_s + dt * S[2]")
     else:
         mms_src, mms_apply = "", "    pass"
-    spec = f"{law.name}|{scheme}|{order}|{limiter}|{mms_source}|{h_dry}|{eps_h}" + ("|f64" if precision == "f64" else "")
+    spec = f"{law.name}|{scheme}|{order}|{limiter}|{mms_source}|{h_dry}|{eps_h}" + ("" if precision == "f32" else "|" + precision)
     spec_hash = hashlib.sha256(spec.encode()).hexdigest()[:12]
     src = TEMPLATE.format(law_name=law.name, scheme=scheme, order=order, limiter=limiter,
                           mms=mms_source is not None, spec_hash=spec_hash, flux_x=fx_src, flux_y=fy_src,
@@ -473,8 +511,10 @@ def generate_module(law: Law, scheme: str = "hll", order: int = 2, limiter: str 
                           h_dry=f"{h_dry:.6g}", mms_apply=mms_apply)
     if precision == "f64":
         src = to_float64(src)
+    elif precision == "mixed":
+        src = to_mixed(src)
     mod_name = (f"swe_{scheme}_o{order}_{limiter}{'_mms' if mms_source is not None else ''}"
-                f"{'_f64' if precision == 'f64' else ''}_{spec_hash}")
+                f"{'' if precision == 'f32' else '_' + precision}_{spec_hash}")
     path = os.path.join(GEN_DIR, mod_name + ".py")
     if not os.path.exists(path) or open(path).read() != src:
         with open(path, "w") as f:

@@ -32,7 +32,7 @@ def main():
     p.add_argument("--ds", type=float, default=75.0)
     p.add_argument("--dn", type=float, default=75.0)
     p.add_argument("--scen", default="natural")
-    p.add_argument("--precision", default="f32", choices=["f32", "f64"])
+    p.add_argument("--precision", default="f32", choices=["f32", "mixed", "f64"])
     p.add_argument("--hours", type=float, default=48.0)
     p.add_argument("--snap-hours", type=float, default=6.0)
     p.add_argument("--stop-balance", type=float, default=0.0, help="stop once |in-out|/Q stays below this for 2 snaps")

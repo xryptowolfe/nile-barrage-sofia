@@ -1,7 +1,9 @@
 """Batched GPU/CPU shallow-water solver driving the Warp kernels emitted by `lower`.
 
 State lives on the device as (B, Nx+4, Ny+4) float32 arrays (two ghost layers; float64 with
-precision="f64", used by the verification gates to get below the float32 round-off floor);
+precision="f64", used by the verification gates to get below the float32 round-off floor;
+precision="mixed" keeps float32 arrays but adds a float32 remainder for the water level and does the
+level update in float64, which makes long runs mass-conservative at nearly float32 speed);
 B independent scenarios (different sites, flows, crest heights...) advance in one
 launch.  The time step is computed on the device from the CFL condition, so the
 step loop needs no host synchronisation and can be captured as a CUDA graph.
@@ -101,6 +103,9 @@ class SWESolver:
         self.bct = wp.array(np.array(types, np.int32), dtype=int, device=dev)
         self.bcv = wp.array(vals, dtype=R, device=dev)
         self.U = [tuple(wp.zeros(sh, dtype=R, device=dev) for _ in range(3)) for _ in range(3)]
+        self.mixed = self.precision == "mixed"
+        # float32 remainder of the water level for each of the three state buffers (mixed precision only)
+        self.Ulo = [wp.zeros(sh, dtype=R, device=dev) for _ in range(3)] if self.mixed else None
         self.sx = wp.zeros(sh, dtype=V, device=dev)
         self.sy = wp.zeros(sh, dtype=V, device=dev)
         self.fx = wp.zeros(sh, dtype=V, device=dev)
@@ -124,6 +129,12 @@ class SWESolver:
         t = self.npt
         e = _as3(eta, self.B, self.nx, self.ny, t)
         e = np.maximum(e, self.zb_np[:, NG:-NG, NG:-NG])
+        if self.mixed:
+            e64 = np.maximum(_as3(eta, self.B, self.nx, self.ny, np.float64),
+                             self.zb_np[:, NG:-NG, NG:-NG].astype(np.float64))
+            lo = np.zeros((self.B, self.Nx, self.Ny), t)
+            lo[:, NG:-NG, NG:-NG] = (e64 - e64.astype(t)).astype(t)
+            self.Ulo[0].assign(lo)
         for arr, val in zip(self.U[0], (e, _as3(qx, self.B, self.nx, self.ny, t), _as3(qy, self.B, self.nx, self.ny, t))):
             full = np.zeros((self.B, self.Nx, self.Ny), t)
             full[:, NG:-NG, NG:-NG] = val
@@ -134,6 +145,8 @@ class SWESolver:
 
     def state(self):
         e, a, c = (u.numpy()[:, NG:-NG, NG:-NG] for u in self.U[0])
+        if self.mixed:     # hi + lo in float64: the level the update kernel actually carries
+            e = e.astype(np.float64) + self.Ulo[0].numpy()[:, NG:-NG, NG:-NG]
         h = np.maximum(e - self.zb_np[:, NG:-NG, NG:-NG], 0.0)
         return {"eta": e, "qx": a, "qy": c, "h": h}
 
@@ -168,8 +181,10 @@ class SWESolver:
         wp.launch(self.mod.bc_kernel, dim=(self.B, self.Nx, self.Ny),
                   inputs=[U[0], U[1], U[2], self.zb, self.bct, self.bcv], device=self.device)
 
-    def _stage(self, Ubase, Uin, Uout, alpha, wbud, toff):
+    def _stage(self, kb, kin, kout, alpha, wbud, toff):
         m, d, dim = self.mod, self.device, (self.B, self.Nx, self.Ny)
+        Ubase, Uin, Uout = self.U[kb], self.U[kin], self.U[kout]
+        lo = [self.Ulo[kb], self.Ulo[kin], self.Ulo[kout]] if self.mixed else []
         self._bc(Uin)
         if self.order == 2:
             wp.launch(m.slopes_kernel, dim=dim, inputs=[*Uin, self.zb, self.sx, self.sy], device=d)
@@ -178,25 +193,25 @@ class SWESolver:
         wp.launch(m.update_kernel, dim=dim,
                   inputs=[*Ubase, *Uin, self.zb, self.nman, self.sx, self.sy, self.fx, self.fy,
                           self.dt_arr, self.t_arr, float(alpha), float(wbud), float(toff),
-                          self.dx, self.dy, self.g, self.x0, self.y0, *Uout, self.budget], device=d)
+                          self.dx, self.dy, self.g, self.x0, self.y0, *Uout, self.budget, *lo], device=d)
 
-    def _step(self, src, mid, dst):
+    def _step(self, ks, km, kd):
         m, d, dim = self.mod, self.device, (self.B, self.Nx, self.Ny)
+        src, dst = self.U[ks], self.U[kd]
         self._bc(src)
         wp.launch(m.speed_kernel, dim=dim, inputs=[*src, self.zb, self.g, self.dx, self.dy, self.smax], device=d)
         wp.launch(m.dt_kernel, dim=1, inputs=[self.smax, self.dt_arr, self.t_arr, self.cfl, self.dt_max, self.t_end],
                   device=d)
         if self.order == 2:      # SSP-RK2 (Heun)
-            self._stage(src, src, mid, 0.0, 0.5, 0.0)
-            self._stage(src, mid, dst, 0.5, 0.5, 1.0)
+            self._stage(ks, ks, km, 0.0, 0.5, 0.0)
+            self._stage(ks, km, kd, 0.5, 0.5, 1.0)
         else:                    # forward Euler
-            self._stage(src, src, dst, 0.0, 1.0, 0.0)
+            self._stage(ks, ks, kd, 0.0, 1.0, 0.0)
         self._bc(dst)
 
     def _two_steps(self):
-        U0, U1, U2 = self.U
-        self._step(U0, U1, U2)
-        self._step(U2, U1, U0)
+        self._step(0, 1, 2)
+        self._step(2, 1, 0)
 
     def advance(self, n_steps, use_graph=True):
         """Advance an even number of steps (rounded up)."""

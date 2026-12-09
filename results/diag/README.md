@@ -68,3 +68,27 @@ Findings
    checked). Verification gates were already run in float64 and are unaffected.
    Next (step 3 of the plan): keep the state update in float64 (mixed precision) or add compensated summation,
    re-run the gates, then warm-start 75 m from the converged 150 m float64 field.
+
+# Step 3: the fix, `precision="mixed"`
+
+`sofia_nile/lower.py` (`to_mixed`) and `sofia_nile/solver.py`. Arrays stay float32, but each state buffer gets a
+float32 remainder `eta_lo` for the water level, and only the level update inside `update_kernel` runs in float64:
+eta = eta_hi + eta_lo, e_new = eta - dt * div(q) (+ RK2 average), then hi = float32(e_new), lo = float32(e_new - hi).
+All other kernels (boundary conditions, slopes, fluxes, wave speed) read only eta_hi, at most half an ulp off, so the
+float32 fluxes are unchanged. The fluxes are conservative whatever their values, so mass now closes to float64 round-off.
+The plain f32 and f64 kernels are textually unchanged (same spec hashes).
+
+75 m whole river, 12 h, CPU (`--precision mixed`, `diag_75_mixed_cpu.json`), against the step 1 runs:
+
+| t (h) | Q_out f64 | Q_out mixed | Q_out f32 | leak mixed (m3/s) | leak f32 (m3/s) | front f64 / mixed / f32 (km) | wall f64 / mixed / f32 (s) |
+|---|---|---|---|---|---|---|---|
+| 2  | 426.9 | 426.9 | 427.0 | 0.000 | -3.9 | 13.7 / 13.7 / 13.7 | 310 / 295 / 286 |
+| 6  | 389.9 | 389.9 | 390.3 | 0.000 | -6.0 | 18.6 / 18.6 / 18.5 | 929 / 885 / 855 |
+| 12 | 400.4 | 400.4 | 399.8 | 0.000 | +79.6 | 27.0 / 27.0 / 26.9 | 1971 / 1944 / 1820 |
+
+Mixed matches float64 to 0.1 m3/s at every snapshot; largest |leak| 5e-6 m3/s, largest closure error 5e-9 of the net
+inflow (float32: -6.5 %). On CPU it costs 7 % over float32. Quick verification level in mixed precision on CPU
+(`results/vv/vv_report_cpu_quick_mixed.json`): all gates pass; the wet/dry mass gate G2 drifts 8.8e-12 against
+1.1e-8 in float32; G8 (adjoint) is float32 by design. `pytest tests`: 13 passed.
+Still to do: the full gate level and the 150 m whole-river run in mixed precision on the T4 (cells VVMIX and
+DIAG150MIX of `colab/nile_sofia_diag.ipynb`), which also measures the GPU cost of the float64 update.

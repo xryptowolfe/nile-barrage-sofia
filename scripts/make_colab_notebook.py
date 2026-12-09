@@ -46,16 +46,17 @@ print("seal ok:", blind.verify_seal("results/siting/predictions.json", "results/
     ]
     if vv_only:
         steps = steps[:2]
-    if diag:  # mass closure (float32 vs float64) and filling-front arrival, natural river
+    if diag:  # mixed-precision fix: gates + 150 m whole river to the outlet, with the float64 reference
+        # (step 1-2 cells, 75 m f32/f64 and 150 m f32, ran 2026-12-08/09; see results/diag/README.md)
         D = '[sys.executable, "scripts/diag_mass_front.py", '
-        steps = [("DATA", None, None),
-                 ("DIAG75F32", D + '"--ds", "75", "--dn", "75", "--precision", "f32", "--hours", "48", "--snap-hours", "6", "--out", "results/gpu/diag_75_f32.json"]', "results/gpu/diag_75_f32.json"),
-                 ("DIAG75F64", D + '"--ds", "75", "--dn", "75", "--precision", "f64", "--hours", "48", "--snap-hours", "6", "--max-wall-s", "2700", "--out", "results/gpu/diag_75_f64.json"]', "results/gpu/diag_75_f64.json"),
-                 ("DIAG150F32", D + '"--ds", "150", "--dn", "150", "--precision", "f32", "--hours", "900", "--snap-hours", "24", "--stop-balance", "0.01", "--max-wall-s", "2400", "--out", "results/gpu/diag_150_f32.json"]', "results/gpu/diag_150_f32.json"),
+        steps = [("VVMIX", '[sys.executable, "scripts/run_vv.py", "--level", "full", "--precision", "mixed", "--out", "results/gpu"]',
+                  "results/gpu/vv_report_gpu_full_mixed.json"),
+                 ("DATA", None, None),
+                 ("DIAG150MIX", D + '"--ds", "150", "--dn", "150", "--precision", "mixed", "--hours", "900", "--snap-hours", "24", "--stop-balance", "0.01", "--max-wall-s", "3600", "--out", "results/gpu/diag_150_mixed.json"]', "results/gpu/diag_150_mixed.json"),
                  ("DIAG150F64", D + '"--ds", "150", "--dn", "150", "--precision", "f64", "--hours", "900", "--snap-hours", "24", "--stop-balance", "0.01", "--max-wall-s", "5400", "--out", "results/gpu/diag_150_f64.json"]', "results/gpu/diag_150_f64.json")]
     for tag, cmd, out in steps:
         if tag == "DATA":
-            grids = "75,75;150,150" if diag else "106.1,106.1;75,75;53,53"
+            grids = "150,150" if diag else "106.1,106.1;75,75;53,53"
             code(f'''GRIDS = "{grids}"
 for c in (["bash", "scripts/fetch_dem90.sh", "data_cache/dem90"], [sys.executable, "scripts/build_corridor.py"],
           [sys.executable, "scripts/run_nile_reach.py", "strip", "--grids", GRIDS]):
