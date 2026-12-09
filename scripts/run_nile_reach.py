@@ -91,8 +91,50 @@ def make_solver(st, cases, Q, device=None):
     sv = SWESolver(zb, st["ds"], st["dn"], n=np.stack([c["nman"] for c in cases]),
                    bc={"W": ("inflow", inflow), "E": ("stage", stage), "S": "wall", "N": "wall"},
                    order=2, scheme="hll", device=device)
-    sv.set_state(np.stack([c["eta0"] for c in cases]), np.stack([c["qx0"] for c in cases]), 0.0)
+    sv.set_state(np.stack([c["eta0"] for c in cases]), np.stack([c["qx0"] for c in cases]),
+                 np.stack([np.broadcast_to(c.get("qy0", 0.0), c["zb"].shape) for c in cases]))
     return sv
+
+
+def warm_state(donor_path, st, cases, names, h_wet=1e-3):
+    """Prolong a converged coarse-grid state onto this strip (same channel-fitted s, n coordinates).
+    Level and velocity are interpolated, never depth or discharge: eta from wet donor cells (dry cells take the
+    nearest wet level), h = max(0, eta - zb) on the fine bed; u, v likewise, then q = h u. Fine cells whose nearest
+    donor cell is neither wet nor next to a wet cell stay dry, so water is not lifted onto banks the coarse grid
+    kept dry. Scenarios missing from the donor keep their 1-D start. Returns the list of warm-started names."""
+    from scipy import ndimage as ndi
+    from scipy.interpolate import RegularGridInterpolator
+    D = np.load(donor_path, allow_pickle=False)
+    dnames = [str(x) for x in D["names"]]
+    sd, nd = D["s"].astype(np.float64), D["n"].astype(np.float64)
+    S, N = np.meshgrid(st["s"].astype(np.float64), st["n"].astype(np.float64), indexing="ij")
+    pts = np.stack([np.clip(S, sd[0], sd[-1]), np.clip(N, nd[0], nd[-1])], -1)
+    i_lo = np.clip(np.searchsorted(sd, S), 1, len(sd) - 1) - 1          # nearest donor cell of every fine cell
+    i_n = np.where(np.abs(sd[i_lo] - S) <= np.abs(sd[i_lo + 1] - S), i_lo, i_lo + 1)
+    j_lo = np.clip(np.searchsorted(nd, N), 1, len(nd) - 1) - 1
+    jnear = np.abs(nd[j_lo] - N) <= np.abs(nd[j_lo + 1] - N)
+    j_n = np.where(jnear, j_lo, j_lo + 1)
+    done = []
+    for b, name in enumerate(names):
+        if name not in dnames:
+            continue
+        k = dnames.index(name)
+        h, eta = D["h"][k].astype(np.float64), D["eta"][k].astype(np.float64)
+        wet = h > h_wet
+        idx = ndi.distance_transform_edt(~wet, return_distances=False, return_indices=True)
+        fill = lambda f: f[idx[0], idx[1]]
+        u = np.where(wet, D["qx"][k] / np.maximum(h, h_wet), 0.0)
+        v = np.where(wet, D["qy"][k] / np.maximum(h, h_wet), 0.0)
+        I = lambda f: RegularGridInterpolator((sd, nd), fill(f), method="linear")(pts)
+        near_wet = ndi.binary_dilation(wet, iterations=1)[i_n, j_n]
+        zb = cases[b]["zb"].astype(np.float64)
+        h_f = np.where(near_wet, np.maximum(I(eta) - zb, 0.0), 0.0)
+        ok = h_f > h_wet
+        cases[b]["eta0"] = zb + np.where(ok, h_f, 0.0)
+        cases[b]["qx0"] = np.where(ok, h_f * I(u), 0.0)
+        cases[b]["qy0"] = np.where(ok, h_f * I(v), 0.0)
+        done.append(name)
+    return done
 
 
 def gravity_command(C, recs_levels, intake_loss=0.3):
@@ -120,38 +162,61 @@ def cmd_steady(a):
     scs = scenarios()
     names = a.scen.split(",")
     cases = [make_case(st, bathy, scs[k], a.Q, a.H) for k in names]
+    warm = warm_state(a.warm_from, st, cases, names) if a.warm_from else []
+    if warm:
+        print(f"warm start from {a.warm_from}: {warm}", flush=True)
     sv = make_solver(st, cases, a.Q, a.device)
+    V0 = sv.state()["h"].sum(axis=(1, 2), dtype=np.float64) * st["ds"] * st["dn"]
     T = a.hours * 3600.0
     hist = []
     t0 = time.time()
     snap_prev = None
 
-    bud_prev = [sv.budget_np().copy(), 0.0]
+    bud_prev = [sv.budget_np().copy(), 0.0, V0]
 
     def cb(s):
         nonlocal snap_prev
         S = s.state()
         bud, t = s.budget_np(), s.time
+        V = S["h"].sum(axis=(1, 2), dtype=np.float64) * st["ds"] * st["dn"]
         if snap_prev is not None:
             dt_s = max(t - bud_prev[1], 1e-9)
             qin = (bud[:, 0] - bud_prev[0][:, 0]) / dt_s
             qout = -(bud[:, 1] - bud_prev[0][:, 1]) / dt_s
-            hist.append({"t_h": t / 3600, "max_deta_m": float(np.abs(np.where(S["h"] > 0.05, S["eta"] - snap_prev, 0)).max()),
-                         "balance_rel": (np.abs(qin - qout) / np.maximum(qin, 1e-9)).round(5).tolist()})
-            print(f"   t={t / 3600:7.1f} h  max|deta|={hist[-1]['max_deta_m']:.4f}  in-out={hist[-1]['balance_rel']}", flush=True)
+            net = bud.sum(1)                       # cumulative boundary inflow, all four sides [m3]
+            hist.append({"t_h": t / 3600,
+                         "max_deta_m": float(np.abs(np.where(S["h"] > 0.05, S["eta"] - snap_prev, 0)).max()),
+                         "max_deta_m_per": np.abs(np.where(S["h"] > 0.05, S["eta"] - snap_prev, 0)).max((1, 2)).round(5).tolist(),
+                         "balance_rel": (np.abs(qin - qout) / np.maximum(qin, 1e-9)).round(5).tolist(),
+                         "q_in": qin.round(3).tolist(), "q_out": qout.round(3).tolist(),
+                         "dVdt": ((V - bud_prev[2]) / dt_s).round(3).tolist(),
+                         "V_m3": V.round(1).tolist(), "net_in_m3": net.round(1).tolist(),
+                         "closure_rel": ((V - V0 - net) / np.maximum(np.abs(net), 1.0)).tolist(),
+                         "wall_s": round(time.time() - t0, 1)})
+            print(f"   t={t / 3600:7.1f} h  max|deta|={hist[-1]['max_deta_m']:.4f}  in-out={hist[-1]['balance_rel']}  "
+                  f"closure={max(abs(x) for x in hist[-1]['closure_rel']):.1e}  wall={time.time() - t0:.0f}s", flush=True)
         snap_prev = S["eta"].copy()
         bud_prev[0], bud_prev[1] = bud.copy(), t
+        bud_prev[2] = V
 
-    k = 0
+    k, stop = 0, "hours"
     while sv.time < T - 1.0:
         k += 1
         sv.run_until(min(T, k * a.snap_hours * 3600.0), chunk=400)
         cb(sv)
+        if a.stop_balance > 0 and hist and max(hist[-1]["balance_rel"]) < a.stop_balance:
+            stop = "balance"
+            break
+        if a.max_wall_s and time.time() - t0 > a.max_wall_s:
+            stop = "wall"
+            break
     el = time.time() - t0
     S = sv.state()
     budget = sv.budget_np()
     out = {"grid": {"ds": st["ds"], "dn": st["dn"], "ns": len(st["s"]), "nn": len(st["n"]), "B": len(names)},
-           "Q": a.Q, "H": a.H, "hours": a.hours, "wall_s": el, "steps": sv.steps, "device": str(sv.device),
+           "Q": a.Q, "H": a.H, "hours": sv.time / 3600.0, "hours_cap": a.hours, "stop": stop,
+           "stop_balance": a.stop_balance, "precision": sv.precision, "warm_from": a.warm_from or None,
+           "warm_started": warm, "wall_s": el, "steps": sv.steps, "device": str(sv.device),
            "cell_updates_per_s": len(names) * len(st["s"]) * len(st["n"]) * sv.steps / el,
            "metric_max": bathy["metric_max"], "metric_p99": bathy["metric_p99"], "scenarios": {}}
     C = load_corridor() if a.command else None
@@ -174,7 +239,10 @@ def cmd_steady(a):
                "max_abs_2d_minus_1d_m": float(np.nanmax(np.abs(lev2 - c["eta1d"]))),
                "budget_W_E": budget[b].tolist(),
                "level_2d": np.round(lev2, 3).tolist(), "level_1d": np.round(c["eta1d"], 3).tolist(),
-               "discharge": np.round(Qs, 2).tolist(), "steady_hist": [{"t_h": hh["t_h"], "max_deta_m": hh["max_deta_m"], "balance_rel": hh["balance_rel"][b]} for hh in hist]}
+               "discharge": np.round(Qs, 2).tolist(),
+               "steady_hist": [{"t_h": hh["t_h"], "max_deta_m": hh["max_deta_m_per"][b], "balance_rel": hh["balance_rel"][b],
+                                "q_in": hh["q_in"][b], "q_out": hh["q_out"][b], "dVdt": hh["dVdt"][b], "V_m3": hh["V_m3"][b],
+                                "net_in_m3": hh["net_in_m3"][b], "closure_rel": hh["closure_rel"][b]} for hh in hist]}
         if k == "natural":
             lvl_nat = lev2
         if C is not None and c["recs"]:
@@ -201,7 +269,8 @@ def cmd_steady(a):
     out["thalweg"] = np.round(np.stack([c["zb"] for c in cases])[0].min(1), 3).tolist()
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     json.dump(out, open(a.out, "w"))
-    np.savez_compressed(a.out.replace(".json", "_state.npz"), names=np.array(names),
+    np.savez_compressed(a.out.replace(".json", "_state.npz"), names=np.array(names), s=st["s"], n=st["n"],
+                        ds=st["ds"], dn=st["dn"], t_h=sv.time / 3600.0,
                         eta=S["eta"], h=S["h"], qx=S["qx"], qy=S["qy"], zb=np.stack([c["zb"] for c in cases]))
     print(f"steady {names} grid {len(s)}x{len(st['n'])} steps={sv.steps} wall={el:.0f}s "
           f"rate={out['cell_updates_per_s'] / 1e6:.1f}M/s")
@@ -364,6 +433,11 @@ def main():
     sp.choices["steady"].add_argument("--hours", type=float, default=12.0)
     sp.choices["steady"].add_argument("--snap-hours", type=float, default=2.0)
     sp.choices["steady"].add_argument("--command", action="store_true")
+    sp.choices["steady"].add_argument("--stop-balance", type=float, default=0.0,
+                                      help="stop when |Q_in - Q_out| / Q_in over a snapshot is below this in every scenario")
+    sp.choices["steady"].add_argument("--max-wall-s", type=float, default=0.0)
+    sp.choices["steady"].add_argument("--warm-from", default=None,
+                                      help="*_state.npz of a coarser steady run on the same strip family (prolonged)")
     sp.choices["transient"].add_argument("--scen", default="ground_truth,sealed_macro")
     sp.choices["transient"].add_argument("--days", type=float, default=4.0)
     sp.choices["transient"].add_argument("--frame-hours", type=float, default=3.0)

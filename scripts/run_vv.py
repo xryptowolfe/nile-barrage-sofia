@@ -14,8 +14,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--level", default="quick", choices=["quick", "full"])
     ap.add_argument("--out", default=os.path.join(ROOT, "results", "vv"))
-    ap.add_argument("--precision", default="f32", choices=["f32", "mixed", "f64"],
-                    help="f64 verifies the same generated kernels below the float32 round-off floor")
+    ap.add_argument("--precision", default="mixed", choices=["f32", "mixed", "f64"],
+                    help="mixed = production; f64 verifies the same generated kernels below the float32 round-off floor")
     a = ap.parse_args()
     import warp as wp
     wp.config.quiet = True

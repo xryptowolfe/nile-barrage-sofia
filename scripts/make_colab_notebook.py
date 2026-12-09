@@ -21,7 +21,7 @@ def bundle():
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def main(vv_only=False, diag=False):
+def main(vv_only=False, diag=False, mixed=False):
     cells = []
     md = lambda t: cells.append({"cell_type": "markdown", "metadata": {}, "source": t.strip().splitlines(True)})
     code = lambda t: cells.append({"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [],
@@ -54,9 +54,18 @@ print("seal ok:", blind.verify_seal("results/siting/predictions.json", "results/
                  ("DATA", None, None),
                  ("DIAG150MIX", D + '"--ds", "150", "--dn", "150", "--precision", "mixed", "--hours", "900", "--snap-hours", "24", "--stop-balance", "0.01", "--max-wall-s", "3600", "--out", "results/gpu/diag_150_mixed.json"]', "results/gpu/diag_150_mixed.json"),
                  ("DIAG150F64", D + '"--ds", "150", "--dn", "150", "--precision", "f64", "--hours", "900", "--snap-hours", "24", "--stop-balance", "0.01", "--max-wall-s", "5400", "--out", "results/gpu/diag_150_f64.json"]', "results/gpu/diag_150_f64.json")]
+    if mixed:  # production precision since 2026-12-09: GCI rerun, 150 m 5-scenario donor, warm-started 75 m
+        R = '[sys.executable, "scripts/run_nile_reach.py", '
+        steps = [("DATA", None, None),
+                 ("GCIMIX", R + '"gci", "--grids", "106.1,106.1;75,75;53,53", "--out", "results/gpu/gci_assiut_mixed.json"]',
+                  "results/gpu/gci_assiut_mixed.json"),
+                 ("DONOR150", R + '"steady", "--ds", "150", "--dn", "150", "--hours", "1600", "--snap-hours", "24", "--stop-balance", "0.01", "--max-wall-s", "4800", "--out", "results/gpu/steady_150_mixed.json"]',
+                  "results/gpu/steady_150_mixed.json"),
+                 ("STEADY75", R + '"steady", "--ds", "75", "--dn", "75", "--warm-from", "results/gpu/steady_150_mixed_state.npz", "--hours", "720", "--snap-hours", "12", "--stop-balance", "0.01", "--max-wall-s", "7800", "--command", "--out", "results/gpu/steady_75_mixed.json"]',
+                  "results/gpu/steady_75_mixed.json")]
     for tag, cmd, out in steps:
         if tag == "DATA":
-            grids = "150,150" if diag else "106.1,106.1;75,75;53,53"
+            grids = "150,150" if diag else "106.1,106.1;75,75;53,53;150,150" if mixed else "106.1,106.1;75,75;53,53"
             code(f'''GRIDS = "{grids}"
 for c in (["bash", "scripts/fetch_dem90.sh", "data_cache/dem90"], [sys.executable, "scripts/build_corridor.py"],
           [sys.executable, "scripts/run_nile_reach.py", "strip", "--grids", GRIDS]):
@@ -74,10 +83,15 @@ print("wall", round(time.time() - t0), "s")''')
     nb = {"cells": cells, "metadata": {"accelerator": "GPU", "colab": {"gpuType": "T4", "provenance": []},
                                        "kernelspec": {"name": "python3", "display_name": "Python 3"}, "language_info": {"name": "python"}},
           "nbformat": 4, "nbformat_minor": 0}
-    p = os.path.join(ROOT, "colab", "nile_sofia_diag.ipynb" if diag else "nile_sofia_vv_only.ipynb" if vv_only else "nile_sofia_t4_selfcontained.ipynb")
+    if mixed:   # decimated level / discharge profiles of the 75 m run (the summary above drops them)
+        code('''d = json.load(open("results/gpu/steady_75_mixed.json")); k = 4
+prof = {"s_km": d["s_km"][::k], "zlw": d["zlw"][::k], "thalweg": d["thalweg"][::k],
+        "scenarios": {n: {f: r[f][::k] for f in ("level_2d", "level_1d", "discharge")} for n, r in d["scenarios"].items()}}
+print("@@PROF75@@" + json.dumps(prof) + "@@END@@")''')
+    p = os.path.join(ROOT, "colab", "nile_sofia_mixed.ipynb" if mixed else "nile_sofia_diag.ipynb" if diag else "nile_sofia_vv_only.ipynb" if vv_only else "nile_sofia_t4_selfcontained.ipynb")
     json.dump(nb, open(p, "w"))
     print(p, os.path.getsize(p))
 
 
 if __name__ == "__main__":
-    main(vv_only="--vv-only" in sys.argv, diag="--diag" in sys.argv)
+    main(vv_only="--vv-only" in sys.argv, diag="--diag" in sys.argv, mixed="--mixed" in sys.argv)

@@ -319,17 +319,20 @@ def gate_adjoint(nx=40, ny=12, steps=120, dt=0.5, dx=20.0):
 
 # ----------------------------------------------------------------------------- perf
 def gate_performance(n=512, steps=400):
+    """Throughput of the production kernel (mixed precision) and, for comparison, plain float32."""
     zb = np.zeros((n, n))
-    s = SWESolver(zb, 10.0, 10.0, n=0.03, order=2, scheme="hll", bc={k: "wall" for k in "WESN"},
-                  precision="f32")                                             # production precision
     xs = np.arange(n)
     X, Y = np.meshgrid(xs, xs, indexing="ij")
-    s.set_state(1.0 + 0.5 * np.exp(-((X - n / 2) ** 2 + (Y - n / 2) ** 2) / (n / 10) ** 2))
-    s.run_steps(20)
-    el = s.run_steps(steps, chunk=steps)
-    rate = n * n * steps / el
+    rates = {}
+    for prec in ("mixed", "f32"):
+        s = SWESolver(zb, 10.0, 10.0, n=0.03, order=2, scheme="hll", bc={k: "wall" for k in "WESN"}, precision=prec)
+        s.set_state(1.0 + 0.5 * np.exp(-((X - n / 2) ** 2 + (Y - n / 2) ** 2) / (n / 10) ** 2))
+        s.run_steps(20)
+        el = s.run_steps(steps, chunk=steps)
+        rates[prec] = (el, n * n * steps / el)
     return {"name": "Throughput (2nd-order HLL, SSP-RK2)", "status": "INFO", "device": str(s.device),
-            "cells": n * n, "steps": steps, "seconds": el, "cell_updates_per_s": rate}
+            "cells": n * n, "steps": steps, "precision": "mixed", "seconds": rates["mixed"][0],
+            "cell_updates_per_s": rates["mixed"][1], "cell_updates_per_s_f32": rates["f32"][1]}
 
 
 LEVELS = {

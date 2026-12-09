@@ -23,7 +23,8 @@ BC = {"wall": 0, "transmissive": 1, "inflow": 2, "stage": 3, "periodic": 4}
 SIDES = ("W", "E", "S", "N")
 
 _wp_ready = False
-DEFAULT_PRECISION = "f32"      # run_vv --precision f64 switches every solver the gates build
+DEFAULT_PRECISION = "mixed"    # production since 2026-12-09 (float32 leaks mass on long runs, results/diag);
+                               # run_vv --precision f32|f64 switches every solver the gates build
 
 
 def init_warp(quiet=True):
