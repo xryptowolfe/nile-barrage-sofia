@@ -90,5 +90,36 @@ Mixed matches float64 to 0.1 m3/s at every snapshot; largest |leak| 5e-6 m3/s, l
 inflow (float32: -6.5 %). On CPU it costs 7 % over float32. Quick verification level in mixed precision on CPU
 (`results/vv/vv_report_cpu_quick_mixed.json`): all gates pass; the wet/dry mass gate G2 drifts 8.8e-12 against
 1.1e-8 in float32; G8 (adjoint) is float32 by design. `pytest tests`: 13 passed.
-Still to do: the full gate level and the 150 m whole-river run in mixed precision on the T4 (cells VVMIX and
-DIAG150MIX of `colab/nile_sofia_diag.ipynb`), which also measures the GPU cost of the float64 update.
+T4 confirmation (cells VVMIX and DIAG150MIX of `colab/nile_sofia_diag.ipynb`, 2026-12-09):
+
+150 m whole river, 900 h, mixed precision (`gpu_150_mixed.json`) against float64 and float32 (`gpu_150_f64.json`, `gpu_150_f32.json`):
+
+| t (h) | Q_in f64 / mixed | Q_out f64 / mixed / f32 | front f64 / mixed / f32 (km) | leak mixed (m3/s) | closure mixed |
+|---|---|---|---|---|---|
+| 96 | 699.0 / 699.0 | 355.5 / 355.5 / 355.3 | 136 / 136 / 131 | 0.00 | -7.1e-08 % |
+| 288 | 699.1 / 699.1 | 368.3 / 368.3 / 365.2 | 318 / 318 / 202 | -0.00 | -1.7e-09 % |
+| 600 | 699.1 / 699.1 | 460.7 / 460.7 / 459.6 | 702 / 702 / 244 | 0.00 | -7.5e-08 % |
+| 816 | 699.1 / 699.1 | 633.5 / 633.5 / 510.2 | 932 / 932 / 262 | 0.00 | -2.4e-07 % |
+| 900 | 699.1 / 699.1 | 667.8 / 667.8 / 513.8 | 932 / 932 / 268 | 0.00 | -3.2e-07 % |
+
+Mixed reproduces float64 at every snapshot to the printed digit and takes the same 707,200 steps, in
+7.1 min against 45 min for float64 and 6.9 min for float32: the float64 level update is
+practically free on the T4 because the step is memory-bound.
+
+Two fixes were needed on the way, both found by these runs:
+- The clock. The first T4 mixed run (`gpu_150_mixed_f32clock.json`) kept t in float32. At t ~ 3e6 s each t += dt
+  rounds by up to 0.125 s against dt ~ 5 s, so the clock ran ~1 % fast (699 600 steps to "900 h" against 707 200)
+  and every rate computed as volume / elapsed time drifted: Q_in fell to 683 m3/s although the river carried
+  699.1 m3/s at km 50. Mixed mode now keeps t in float64. Plain float32 has the same clock error (its Q_in
+  wanders 690-701 m3/s); it is left as is and documented here.
+- The stop tolerance of the float64 clock was first 1 ms, which ended the 0.05 s dam break up to 25 steps early
+  on the finest grids (full G3 failed at N = 1600/3200, `vv_report_gpu_full_mixed_v1`-era runs). It is now 1 us.
+
+Full verification level in mixed precision on the T4 (`results/gpu/vv_report_gpu_full_mixed.json`): all gates pass.
+G3 gives the float64 errors and orders (HLL-MUSCL p = 1.00). G5 Thacker now runs with the fine 1e-5 m film thresholds
+(as in float64; float32 needs 1e-3 m and floors at ~3e-4 m, which is why G5 fails in the float32 full run):
+order 0.92, mass to 4e-10.
+
+Remaining: make mixed the production default (all reach scripts and the notebook), re-run the long runs that used
+float32 (steady_75; check the 115 km convergence residuals), warm-start 75 m from a converged 150 m state, then
+update the page.
